@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.account.rest;
 
+import cz.muni.fi.pa165.banking.account.api.BalanceUpdateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountBasicViewDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountCreateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountDetailedViewDto;
@@ -52,5 +53,17 @@ public class BankAccountRestController {
     @PutMapping(path = "/{id}/close")
     public ResponseEntity<BankAccountDetailedViewDto> closeAccount(@PathVariable("id") Long id) {
         return ResponseEntity.ok(bankAccountFacade.closeAccount(id));
+    }
+
+    @PutMapping(path = "/{id}/credit")
+    public ResponseEntity<BankAccountDetailedViewDto> creditAccount(
+            @PathVariable("id") Long id, @Valid @RequestBody BalanceUpdateDto dto) {
+        return ResponseEntity.ok(bankAccountFacade.creditAccount(id, dto.getAmount()));
+    }
+
+    @PutMapping(path = "/{id}/debit")
+    public ResponseEntity<BankAccountDetailedViewDto> debitAccount(
+            @PathVariable("id") Long id, @Valid @RequestBody BalanceUpdateDto dto) {
+        return ResponseEntity.ok(bankAccountFacade.debitAccount(id, dto.getAmount()));
     }
 }
