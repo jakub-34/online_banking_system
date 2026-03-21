@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 
 public class ExchangeRateDto {
     private BigDecimal rate;
-    private String fromCurrency;
-    private String toCurrency;
+    private String fromCurrencyCode;
+    private String toCurrencyCode;
 
     public BigDecimal getRate() {
         return rate;
@@ -15,20 +15,19 @@ public class ExchangeRateDto {
         this.rate = rate;
     }
 
-    public String getFromCurrency() {
-        return fromCurrency;
+    public String getFromCurrencyCode() {
+        return fromCurrencyCode;
     }
 
-    public void setFromCurrency(String fromCurrency) {
-        this.fromCurrency = fromCurrency;
+    public void setFromCurrencyCode(String fromCurrencyCode) {
+        this.fromCurrencyCode = fromCurrencyCode;
     }
 
-    public String getToCurrency() {
-        return toCurrency;
+    public String getToCurrencyCode() {
+        return toCurrencyCode;
     }
 
-    public void setToCurrency(String toCurrency) {
-        this.toCurrency = toCurrency;
+    public void setToCurrencyCode(String toCurrencyCode) {
+        this.toCurrencyCode = toCurrencyCode;
     }
 }
-

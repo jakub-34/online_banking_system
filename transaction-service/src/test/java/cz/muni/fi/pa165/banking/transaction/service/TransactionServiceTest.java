@@ -42,7 +42,7 @@ class TransactionServiceTest {
     void setUp() {
         accountDto = new AccountDto();
         accountDto.setId(1L);
-        accountDto.setCurrency("CZK");
+        accountDto.setCurrencyCode("CZK");
         accountDto.setBalance(new BigDecimal("1000"));
         accountDto.setStatus("ACTIVE");
     }
@@ -83,7 +83,7 @@ class TransactionServiceTest {
         AccountDto source = accountDto;
         AccountDto dest = new AccountDto();
         dest.setId(2L);
-        dest.setCurrency("CZK");
+        dest.setCurrencyCode("CZK");
 
         BigDecimal amount = new BigDecimal("100");
 
@@ -107,7 +107,7 @@ class TransactionServiceTest {
         AccountDto source = accountDto; // CZK
         AccountDto dest = new AccountDto();
         dest.setId(2L);
-        dest.setCurrency("EUR");
+        dest.setCurrencyCode("EUR");
 
         BigDecimal amount = new BigDecimal("100"); // 100 CZK
         BigDecimal exchangeRate = new BigDecimal("0.04"); // 1 CZK = 0.04 EUR

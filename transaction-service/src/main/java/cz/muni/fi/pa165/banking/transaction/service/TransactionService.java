@@ -54,7 +54,7 @@ public class TransactionService {
         t.setType(TransactionType.DEPOSIT);
         t.setDestinationAccountId(accountId);
         t.setAmount(amount);
-        t.setCurrency(account.getCurrency());
+        t.setCurrency(account.getCurrencyCode());
         t.setConvertedAmount(amount);
         t.setExchangeRate(BigDecimal.ONE);
         t.setStatus(TransactionStatus.COMPLETED);
@@ -71,7 +71,7 @@ public class TransactionService {
         t.setType(TransactionType.WITHDRAWAL);
         t.setSourceAccountId(accountId);
         t.setAmount(amount);
-        t.setCurrency(account.getCurrency());
+        t.setCurrency(account.getCurrencyCode());
         t.setConvertedAmount(amount);
         t.setExchangeRate(BigDecimal.ONE);
         t.setStatus(TransactionStatus.COMPLETED);
@@ -86,8 +86,8 @@ public class TransactionService {
         BigDecimal exchangeRate = BigDecimal.ONE;
         BigDecimal convertedAmount = amount;
 
-        if (!sourceAccount.getCurrency().equals(destAccount.getCurrency())) {
-            exchangeRate = currencyClient.getExchangeRate(sourceAccount.getCurrency(), destAccount.getCurrency());
+        if (!sourceAccount.getCurrencyCode().equals(destAccount.getCurrencyCode())) {
+            exchangeRate = currencyClient.getExchangeRate(sourceAccount.getCurrencyCode(), destAccount.getCurrencyCode());
             convertedAmount = amount.multiply(exchangeRate);
         }
 
@@ -100,7 +100,7 @@ public class TransactionService {
         t.setSourceAccountId(sourceId);
         t.setDestinationAccountId(destId);
         t.setAmount(amount);
-        t.setCurrency(sourceAccount.getCurrency());
+        t.setCurrency(sourceAccount.getCurrencyCode());
         t.setConvertedAmount(convertedAmount);
         t.setExchangeRate(exchangeRate);
         t.setStatus(TransactionStatus.COMPLETED);

@@ -6,7 +6,7 @@ public class AccountDto {
     private Long id;
     private String accountNumber;
     private BigDecimal balance;
-    private String currency; // Will be mapped from enum or string
+    private String currencyCode; // Will be mapped from enum or string
     private String status; // ACTIVE, FROZEN, CLOSED
 
     public Long getId() {
@@ -33,12 +33,12 @@ public class AccountDto {
         this.balance = balance;
     }
 
-    public String getCurrency() {
-        return currency;
+    public String getCurrencyCode() {
+        return currencyCode;
     }
 
-    public void setCurrency(String currency) {
-        this.currency = currency;
+    public void setCurrencyCode(String currencyCode) {
+        this.currencyCode = currencyCode;
     }
 
     public String getStatus() {
