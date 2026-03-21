@@ -3,6 +3,7 @@ package cz.muni.fi.pa165.banking.account.service;
 import cz.muni.fi.pa165.banking.account.data.enums.AccountStatus;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
+import cz.muni.fi.pa165.banking.account.exceptions.InsufficientFundsException;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -67,6 +68,30 @@ public class BankAccountService {
                     "Account balance must be zero before closing. Current balance: " + account.getBalance());
         }
         account.setStatus(AccountStatus.CLOSED);
+        return bankAccountRepository.save(account);
+    }
+
+    public BankAccount creditAccount(Long id, BigDecimal amount) {
+        BankAccount account = findById(id);
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only ACTIVE accounts can be credited. Current status: " + account.getStatus());
+        }
+        account.setBalance(account.getBalance().add(amount));
+        return bankAccountRepository.save(account);
+    }
+
+    public BankAccount debitAccount(Long id, BigDecimal amount) {
+        BankAccount account = findById(id);
+        if (account.getStatus() != AccountStatus.ACTIVE) {
+            throw new IllegalArgumentException(
+                    "Only ACTIVE accounts can be debited. Current status: " + account.getStatus());
+        }
+        if (account.getBalance().compareTo(amount) < 0) {
+            throw new InsufficientFundsException(
+                    "Insufficient funds. Available: " + account.getBalance() + ", requested: " + amount);
+        }
+        account.setBalance(account.getBalance().subtract(amount));
         return bankAccountRepository.save(account);
     }
 
