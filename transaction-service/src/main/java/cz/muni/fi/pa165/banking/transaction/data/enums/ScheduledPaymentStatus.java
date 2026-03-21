@@ -4,6 +4,6 @@ public enum ScheduledPaymentStatus {
     ACTIVE,
     PAUSED,
     CANCELLED,
-    COMPLETED
+    COMPLETED,
+    FAILED
 }
-

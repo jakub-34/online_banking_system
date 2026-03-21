@@ -107,15 +107,11 @@ public class ScheduledPaymentService {
     }
 
     private LocalDate calculateNextExecutionDate(LocalDate baseDate, Recurrence recurrence) {
-        switch (recurrence) {
-            case DAILY:
-                return baseDate.plusDays(1);
-            case WEEKLY:
-                return baseDate.plusWeeks(1);
-            case MONTHLY:
-                return baseDate.plusMonths(1);
-            default:
-                throw new IllegalArgumentException("Unknown recurrence: " + recurrence);
-        }
+        return switch (recurrence) {
+            case DAILY -> baseDate.plusDays(1);
+            case WEEKLY -> baseDate.plusWeeks(1);
+            case MONTHLY -> baseDate.plusMonths(1);
+            default -> throw new IllegalArgumentException("Unknown recurrence: " + recurrence);
+        };
     }
 }
