@@ -9,6 +9,7 @@ import cz.muni.fi.pa165.banking.account.service.BankAccountService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -52,5 +53,13 @@ public class BankAccountFacade {
 
     public BankAccountDetailedViewDto closeAccount(Long id) {
         return bankAccountMapper.mapToDetailedDto(bankAccountService.closeAccount(id));
+    }
+
+    public BankAccountDetailedViewDto creditAccount(Long id, BigDecimal amount) {
+        return bankAccountMapper.mapToDetailedDto(bankAccountService.creditAccount(id, amount));
+    }
+
+    public BankAccountDetailedViewDto debitAccount(Long id, BigDecimal amount) {
+        return bankAccountMapper.mapToDetailedDto(bankAccountService.debitAccount(id, amount));
     }
 }

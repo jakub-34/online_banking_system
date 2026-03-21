@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -109,6 +110,36 @@ class BankAccountFacadeTest {
         Mockito.when(bankAccountMapper.mapToDetailedDto(closedAccount)).thenReturn(expectedDto);
 
         BankAccountDetailedViewDto result = bankAccountFacade.closeAccount(TestDataFactory.ACCOUNT_ID);
+
+        assertThat(result).isEqualTo(expectedDto);
+    }
+
+    @Test
+    void creditAccount_activeAccount_returnsUpdatedDto() {
+        BankAccount account = TestDataFactory.bankAccountEntity();
+        BankAccountDetailedViewDto expectedDto = TestDataFactory.bankAccountDetailedViewDto();
+
+        Mockito.when(bankAccountService.creditAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(500)))
+                .thenReturn(account);
+        Mockito.when(bankAccountMapper.mapToDetailedDto(account)).thenReturn(expectedDto);
+
+        BankAccountDetailedViewDto result = bankAccountFacade.creditAccount(
+                TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(500));
+
+        assertThat(result).isEqualTo(expectedDto);
+    }
+
+    @Test
+    void debitAccount_activeAccount_returnsUpdatedDto() {
+        BankAccount account = TestDataFactory.bankAccountEntity();
+        BankAccountDetailedViewDto expectedDto = TestDataFactory.bankAccountDetailedViewDto();
+
+        Mockito.when(bankAccountService.debitAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(200)))
+                .thenReturn(account);
+        Mockito.when(bankAccountMapper.mapToDetailedDto(account)).thenReturn(expectedDto);
+
+        BankAccountDetailedViewDto result = bankAccountFacade.debitAccount(
+                TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(200));
 
         assertThat(result).isEqualTo(expectedDto);
     }

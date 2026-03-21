@@ -3,6 +3,7 @@ package cz.muni.fi.pa165.banking.account.service;
 import cz.muni.fi.pa165.banking.account.data.enums.AccountStatus;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
+import cz.muni.fi.pa165.banking.account.exceptions.InsufficientFundsException;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.account.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
@@ -172,5 +173,74 @@ class BankAccountServiceTest {
         assertThatThrownBy(() -> bankAccountService.closeAccount(TestDataFactory.ACCOUNT_ID))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Account is already closed");
+    }
+
+    @Test
+    void creditAccount_activeAccount_increasesBalance() {
+        BankAccount account = TestDataFactory.bankAccountEntity();
+        Mockito.when(bankAccountRepository.findById(TestDataFactory.ACCOUNT_ID))
+                .thenReturn(Optional.of(account));
+        Mockito.when(bankAccountRepository.save(account)).thenReturn(account);
+
+        BankAccount result = bankAccountService.creditAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(500));
+
+        assertThat(result.getBalance()).isEqualTo(BigDecimal.valueOf(1500));
+    }
+
+    @Test
+    void creditAccount_frozenAccount_throwsIllegalArgumentException() {
+        BankAccount account = TestDataFactory.frozenBankAccountEntity();
+        Mockito.when(bankAccountRepository.findById(TestDataFactory.ACCOUNT_ID))
+                .thenReturn(Optional.of(account));
+
+        assertThatThrownBy(() -> bankAccountService.creditAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(500)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only ACTIVE accounts can be credited");
+    }
+
+    @Test
+    void creditAccount_closedAccount_throwsIllegalArgumentException() {
+        BankAccount account = TestDataFactory.bankAccountEntity();
+        account.setStatus(AccountStatus.CLOSED);
+        Mockito.when(bankAccountRepository.findById(TestDataFactory.ACCOUNT_ID))
+                .thenReturn(Optional.of(account));
+
+        assertThatThrownBy(() -> bankAccountService.creditAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(500)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only ACTIVE accounts can be credited");
+    }
+
+    @Test
+    void debitAccount_activeAccountSufficientFunds_decreasesBalance() {
+        BankAccount account = TestDataFactory.bankAccountEntity();
+        Mockito.when(bankAccountRepository.findById(TestDataFactory.ACCOUNT_ID))
+                .thenReturn(Optional.of(account));
+        Mockito.when(bankAccountRepository.save(account)).thenReturn(account);
+
+        BankAccount result = bankAccountService.debitAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(200));
+
+        assertThat(result.getBalance()).isEqualTo(BigDecimal.valueOf(800));
+    }
+
+    @Test
+    void debitAccount_insufficientFunds_throwsInsufficientFundsException() {
+        BankAccount account = TestDataFactory.bankAccountEntity();
+        Mockito.when(bankAccountRepository.findById(TestDataFactory.ACCOUNT_ID))
+                .thenReturn(Optional.of(account));
+
+        assertThatThrownBy(() -> bankAccountService.debitAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(5000)))
+                .isInstanceOf(InsufficientFundsException.class)
+                .hasMessageContaining("Insufficient funds");
+    }
+
+    @Test
+    void debitAccount_frozenAccount_throwsIllegalArgumentException() {
+        BankAccount account = TestDataFactory.frozenBankAccountEntity();
+        Mockito.when(bankAccountRepository.findById(TestDataFactory.ACCOUNT_ID))
+                .thenReturn(Optional.of(account));
+
+        assertThatThrownBy(() -> bankAccountService.debitAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(200)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Only ACTIVE accounts can be debited");
     }
 }
