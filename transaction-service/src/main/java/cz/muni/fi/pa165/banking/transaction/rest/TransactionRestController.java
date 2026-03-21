@@ -1,9 +1,7 @@
 package cz.muni.fi.pa165.banking.transaction.rest;
 
 import cz.muni.fi.pa165.banking.transaction.api.*;
-import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
-import cz.muni.fi.pa165.banking.transaction.mappers.TransactionMapper;
-import cz.muni.fi.pa165.banking.transaction.service.TransactionService;
+import cz.muni.fi.pa165.banking.transaction.facade.TransactionFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -23,13 +21,11 @@ import java.util.List;
 @Tag(name = "Transactions", description = "Operations related to financial transactions (deposit, withdraw, transfer)")
 public class TransactionRestController {
 
-    private final TransactionService transactionService;
-    private final TransactionMapper transactionMapper;
+    private final TransactionFacade transactionFacade;
 
     @Autowired
-    public TransactionRestController(TransactionService transactionService, TransactionMapper transactionMapper) {
-        this.transactionService = transactionService;
-        this.transactionMapper = transactionMapper;
+    public TransactionRestController(TransactionFacade transactionFacade) {
+        this.transactionFacade = transactionFacade;
     }
 
     @Operation(summary = "Create a deposit", description = "Creates a deposit transaction for a specific account.")
@@ -41,8 +37,7 @@ public class TransactionRestController {
     })
     @PostMapping("/deposit")
     public ResponseEntity<TransactionDetailedViewDto> deposit(@Valid @RequestBody DepositRequestDto dto) {
-        Transaction transaction = transactionService.createDeposit(dto.getAccountId(), dto.getAmount());
-        return ResponseEntity.status(HttpStatus.CREATED).body(transactionMapper.mapToDetailedDto(transaction));
+        return ResponseEntity.status(HttpStatus.CREATED).body(transactionFacade.createDeposit(dto));
     }
 
     @Operation(summary = "Create a withdrawal", description = "Creates a withdrawal transaction for a specific account.")
@@ -54,8 +49,7 @@ public class TransactionRestController {
     })
     @PostMapping("/withdraw")
     public ResponseEntity<TransactionDetailedViewDto> withdraw(@Valid @RequestBody WithdrawRequestDto dto) {
-        Transaction transaction = transactionService.createWithdraw(dto.getAccountId(), dto.getAmount());
-        return ResponseEntity.status(HttpStatus.CREATED).body(transactionMapper.mapToDetailedDto(transaction));
+        return ResponseEntity.status(HttpStatus.CREATED).body(transactionFacade.createWithdraw(dto));
     }
 
     @Operation(summary = "Create a transfer", description = "Creates a transfer transaction between two accounts, potentially with currency conversion.")
@@ -68,8 +62,7 @@ public class TransactionRestController {
     })
     @PostMapping("/transfer")
     public ResponseEntity<TransactionDetailedViewDto> transfer(@Valid @RequestBody TransferRequestDto dto) {
-        Transaction transaction = transactionService.createTransfer(dto.getSourceAccountId(), dto.getDestinationAccountId(), dto.getAmount());
-        return ResponseEntity.status(HttpStatus.CREATED).body(transactionMapper.mapToDetailedDto(transaction));
+        return ResponseEntity.status(HttpStatus.CREATED).body(transactionFacade.createTransfer(dto));
     }
 
     @Operation(summary = "Get transaction by ID", description = "Retrieves details of a specific transaction.")
@@ -80,8 +73,7 @@ public class TransactionRestController {
     })
     @GetMapping("/{id}")
     public ResponseEntity<TransactionDetailedViewDto> getTransaction(@PathVariable Long id) {
-        Transaction transaction = transactionService.findById(id);
-        return ResponseEntity.ok(transactionMapper.mapToDetailedDto(transaction));
+        return ResponseEntity.ok(transactionFacade.findById(id));
     }
 
     @Operation(summary = "Get transactions for account", description = "Retrieves all transactions (incoming and outgoing) for a specific account.")
@@ -91,7 +83,6 @@ public class TransactionRestController {
     })
     @GetMapping("/account/{accountId}")
     public ResponseEntity<List<TransactionBasicViewDto>> getTransactionsForAccount(@PathVariable Long accountId) {
-        List<Transaction> transactions = transactionService.getTransactionsForAccount(accountId);
-        return ResponseEntity.ok(transactionMapper.mapToBasicDtoList(transactions));
+        return ResponseEntity.ok(transactionFacade.getTransactionsForAccount(accountId));
     }
 }
