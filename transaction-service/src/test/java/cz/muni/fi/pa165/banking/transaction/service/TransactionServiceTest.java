@@ -1,12 +1,12 @@
 package cz.muni.fi.pa165.banking.transaction.service;
 
-import cz.muni.fi.pa165.banking.transaction.data.enums.TransactionStatus;
 import cz.muni.fi.pa165.banking.transaction.data.enums.TransactionType;
 import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
 import cz.muni.fi.pa165.banking.transaction.data.repository.TransactionRepository;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
+import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +15,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,97 +38,124 @@ class TransactionServiceTest {
     @InjectMocks
     private TransactionService transactionService;
 
-    private AccountDto accountDto;
+    private AccountDto sourceAccount;
+    private AccountDto destAccount;
 
     @BeforeEach
     void setUp() {
-        accountDto = new AccountDto();
-        accountDto.setId(1L);
-        accountDto.setCurrencyCode("CZK");
-        accountDto.setBalance(new BigDecimal("1000"));
-        accountDto.setStatus("ACTIVE");
+        sourceAccount = TestDataFactory.createAccountDto(1L, "CZK", new BigDecimal("1000"), "ACTIVE");
+        destAccount = TestDataFactory.createAccountDto(2L, "CZK", new BigDecimal("500"), "ACTIVE");
     }
 
     @Test
     void createDeposit_success() {
-        BigDecimal amount = new BigDecimal("500");
-        when(accountClient.getAccount(1L)).thenReturn(accountDto);
+        when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
 
-        Transaction result = transactionService.createDeposit(1L, amount);
+        Transaction result = transactionService.createDeposit(1L, TestDataFactory.AMOUNT_1000);
 
         assertNotNull(result);
         assertEquals(TransactionType.DEPOSIT, result.getType());
-        assertEquals(amount, result.getAmount());
+        assertEquals(TestDataFactory.AMOUNT_1000, result.getAmount());
         assertEquals("CZK", result.getCurrency());
-        verify(accountClient).credit(1L, amount);
-        verify(transactionRepository).save(any(Transaction.class));
+        verify(accountClient).credit(1L, TestDataFactory.AMOUNT_1000);
     }
 
     @Test
     void createWithdraw_success() {
-        BigDecimal amount = new BigDecimal("200");
-        when(accountClient.getAccount(1L)).thenReturn(accountDto);
+        when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
 
-        Transaction result = transactionService.createWithdraw(1L, amount);
+        Transaction result = transactionService.createWithdraw(1L, TestDataFactory.AMOUNT_100);
 
         assertNotNull(result);
         assertEquals(TransactionType.WITHDRAWAL, result.getType());
-        assertEquals(amount, result.getAmount());
-        verify(accountClient).debit(1L, amount);
-        verify(transactionRepository).save(any(Transaction.class));
+        assertEquals(TestDataFactory.AMOUNT_100, result.getAmount());
+        verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
     }
 
     @Test
     void createTransfer_sameCurrency_success() {
-        AccountDto source = accountDto;
-        AccountDto dest = new AccountDto();
-        dest.setId(2L);
-        dest.setCurrencyCode("CZK");
-
-        BigDecimal amount = new BigDecimal("100");
-
-        when(accountClient.getAccount(1L)).thenReturn(source);
-        when(accountClient.getAccount(2L)).thenReturn(dest);
+        when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
+        when(accountClient.getAccount(2L)).thenReturn(destAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
 
-        Transaction result = transactionService.createTransfer(1L, 2L, amount);
+        Transaction result = transactionService.createTransfer(1L, 2L, TestDataFactory.AMOUNT_100);
 
         assertEquals(TransactionType.TRANSFER, result.getType());
-        assertEquals(amount, result.getAmount());
-        assertEquals(amount, result.getConvertedAmount());
+        assertEquals(TestDataFactory.AMOUNT_100, result.getAmount());
+        assertEquals(TestDataFactory.AMOUNT_100, result.getConvertedAmount());
         assertEquals(BigDecimal.ONE, result.getExchangeRate());
         
-        verify(accountClient).debit(1L, amount);
-        verify(accountClient).credit(2L, amount);
+        verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
+        verify(accountClient).credit(2L, TestDataFactory.AMOUNT_100);
     }
     
     @Test
     void createTransfer_diffCurrency_success() {
-        AccountDto source = accountDto; // CZK
-        AccountDto dest = new AccountDto();
-        dest.setId(2L);
-        dest.setCurrencyCode("EUR");
+        destAccount.setCurrencyCode("EUR");
+        BigDecimal exchangeRate = new BigDecimal("0.04"); 
+        BigDecimal convertedAmount = TestDataFactory.AMOUNT_100.multiply(exchangeRate);
 
-        BigDecimal amount = new BigDecimal("100"); // 100 CZK
-        BigDecimal exchangeRate = new BigDecimal("0.04"); // 1 CZK = 0.04 EUR
-        BigDecimal convertedAmount = new BigDecimal("4.00");
-
-        when(accountClient.getAccount(1L)).thenReturn(source);
-        when(accountClient.getAccount(2L)).thenReturn(dest);
+        when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
+        when(accountClient.getAccount(2L)).thenReturn(destAccount);
         when(currencyClient.getExchangeRate("CZK", "EUR")).thenReturn(exchangeRate);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
 
-        Transaction result = transactionService.createTransfer(1L, 2L, amount);
+        Transaction result = transactionService.createTransfer(1L, 2L, TestDataFactory.AMOUNT_100);
 
         assertEquals(TransactionType.TRANSFER, result.getType());
-        assertEquals(amount, result.getAmount());
+        assertEquals(TestDataFactory.AMOUNT_100, result.getAmount());
         assertTrue(result.getConvertedAmount().compareTo(convertedAmount) == 0);
         assertEquals(exchangeRate, result.getExchangeRate());
         
-        verify(accountClient).debit(1L, amount);
+        verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
         verify(accountClient).credit(2L, convertedAmount);
     }
-}
 
+    @Test
+    void findById_success() {
+        Transaction transaction = TestDataFactory.createDepositTransaction();
+        when(transactionRepository.findById(100L)).thenReturn(Optional.of(transaction));
+
+        Transaction result = transactionService.findById(100L);
+
+        assertNotNull(result);
+        assertEquals(100L, result.getId());
+    }
+
+    @Test
+    void findById_notFound_throwsException() {
+        when(transactionRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThrows(cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException.class,
+                () -> transactionService.findById(999L));
+    }
+
+    @Test
+    void getTransactionsForAccount_returnsSortedList() {
+        Transaction t1 = TestDataFactory.createDepositTransaction(); // Newer (now)
+        Transaction t2 = TestDataFactory.createDepositTransaction(); 
+        t2.setId(99L);
+        t2.setTimestamp(java.time.LocalDateTime.now().minusDays(1)); // Older
+
+        when(transactionRepository.findBySourceAccountId(1L)).thenReturn(List.of());
+        when(transactionRepository.findByDestinationAccountId(1L)).thenReturn(List.of(t1, t2));
+
+        List<Transaction> result = transactionService.getTransactionsForAccount(1L);
+
+        assertEquals(2, result.size());
+        assertEquals(100L, result.get(0).getId()); 
+        assertEquals(99L, result.get(1).getId());
+    }
+    
+    @Test
+    void getTransactionsForAccount_empty_returnsEmptyList() {
+        when(transactionRepository.findBySourceAccountId(1L)).thenReturn(Collections.emptyList());
+        when(transactionRepository.findByDestinationAccountId(1L)).thenReturn(Collections.emptyList());
+
+        List<Transaction> result = transactionService.getTransactionsForAccount(1L);
+
+        assertTrue(result.isEmpty());
+    }
+}
