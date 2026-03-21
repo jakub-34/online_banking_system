@@ -19,6 +19,7 @@
 
     <modules>
         <module>account-service</module>
+        <module>audit-service</module>
     </modules>
 
     <properties>
