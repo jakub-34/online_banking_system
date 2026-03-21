@@ -11,12 +11,17 @@ import java.util.List;
 public class AuditLogService {
 
 	private final AuditLogRepository auditLogRepository;
+	private final AlertEngineService alertEngineService;
 
-    public AuditLogService(AuditLogRepository auditLogRepository) {
+    public AuditLogService(AuditLogRepository auditLogRepository, AlertEngineService alertEngineService) {
         this.auditLogRepository = auditLogRepository;
+        this.alertEngineService = alertEngineService;
     }
 
     public AuditLog saveLog(AuditLog log) {
+		// Evaluate the log for potential alerts before saving
+		alertEngineService.evaluate(log);
+
         return auditLogRepository.save(log);
     }
 
