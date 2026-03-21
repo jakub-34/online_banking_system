@@ -29,7 +29,7 @@ public class AccountClient {
     }
 
     public void credit(Long id, BigDecimal amount) {
-        restClient.post()
+        restClient.put()
                 .uri(accountServiceUrl + "/accounts/{id}/credit", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("amount", amount))
@@ -38,7 +38,7 @@ public class AccountClient {
     }
 
     public void debit(Long id, BigDecimal amount) {
-        restClient.post()
+        restClient.put()
                 .uri(accountServiceUrl + "/accounts/{id}/debit", id)
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("amount", amount))
@@ -55,4 +55,3 @@ public class AccountClient {
          }
     }
 }
-
