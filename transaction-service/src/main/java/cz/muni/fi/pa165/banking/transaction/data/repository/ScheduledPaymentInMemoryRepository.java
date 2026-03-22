@@ -4,13 +4,14 @@ import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import org.springframework.stereotype.Repository;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 @Repository
 public class ScheduledPaymentInMemoryRepository implements ScheduledPaymentRepository {
     
-    private final Map<Long, ScheduledPayment> storage = new HashMap<>();
+    private final Map<Long, ScheduledPayment> storage = new ConcurrentHashMap<>();
     private final AtomicLong idSequence = new AtomicLong(1);
 
     @Override
@@ -44,4 +45,3 @@ public class ScheduledPaymentInMemoryRepository implements ScheduledPaymentRepos
                 .collect(Collectors.toList());
     }
 }
-

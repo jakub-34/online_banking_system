@@ -4,13 +4,14 @@ import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
 import org.springframework.stereotype.Repository;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 @Repository
 public class TransactionInMemoryRepository implements TransactionRepository {
 
-    private final Map<Long, Transaction> storage = new HashMap<>();
+    private final Map<Long, Transaction> storage = new ConcurrentHashMap<>();
     private final AtomicLong idSequence = new AtomicLong(1);
 
     @Override
@@ -51,4 +52,3 @@ public class TransactionInMemoryRepository implements TransactionRepository {
                 .collect(Collectors.toList());
     }
 }
-
