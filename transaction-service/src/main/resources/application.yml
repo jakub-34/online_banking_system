@@ -1,0 +1,18 @@
+server:
+  port: 8082
+  servlet:
+    context-path: /api/v1
+
+spring:
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+services:
+  account:
+    url: http://localhost:8081/api/v1
+  currency:
+    url: http://localhost:8083/api/v1
+
+app:
+  scheduled-payments:
+    cron: "0 0 10 * * *" # Run daily at 10 AM

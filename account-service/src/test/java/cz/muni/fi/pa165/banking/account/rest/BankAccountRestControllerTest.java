@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.account.rest;
 
+import cz.muni.fi.pa165.banking.account.api.BalanceUpdateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountBasicViewDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountCreateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountDetailedViewDto;
@@ -14,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,5 +99,37 @@ class BankAccountRestControllerTest {
                 bankAccountRestController.closeAccount(TestDataFactory.ACCOUNT_ID);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void creditAccount_validAmount_returnsOk() {
+        BalanceUpdateDto dto = new BalanceUpdateDto();
+        dto.setAmount(BigDecimal.valueOf(500));
+
+        BankAccountDetailedViewDto expectedDto = TestDataFactory.bankAccountDetailedViewDto();
+        Mockito.when(bankAccountFacade.creditAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(500)))
+                .thenReturn(expectedDto);
+
+        ResponseEntity<BankAccountDetailedViewDto> response =
+                bankAccountRestController.creditAccount(TestDataFactory.ACCOUNT_ID, dto);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(expectedDto);
+    }
+
+    @Test
+    void debitAccount_validAmount_returnsOk() {
+        BalanceUpdateDto dto = new BalanceUpdateDto();
+        dto.setAmount(BigDecimal.valueOf(200));
+
+        BankAccountDetailedViewDto expectedDto = TestDataFactory.bankAccountDetailedViewDto();
+        Mockito.when(bankAccountFacade.debitAccount(TestDataFactory.ACCOUNT_ID, BigDecimal.valueOf(200)))
+                .thenReturn(expectedDto);
+
+        ResponseEntity<BankAccountDetailedViewDto> response =
+                bankAccountRestController.debitAccount(TestDataFactory.ACCOUNT_ID, dto);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(expectedDto);
     }
 }
