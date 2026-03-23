@@ -47,3 +47,28 @@ To ensure the `AuditReportService` can accurately calculate transaction volumes 
   "performed_by": "customer_42",
   "details": "{\"amount\": 500.00, \"currency\": \"CZK\", \"sourceAccountId\": 1, \"destinationAccountId\": 2}"
 }
+```
+
+## REST API Endpoints
+
+The service exposes the following endpoints. The default context path is `/api/v1`.
+
+### Audit Logs (`/audit-logs`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/audit-logs` | Creates a new audit log. Used by other microservices to log significant actions. |
+| `GET`  | `/audit-logs` | Retrieves a basic list of all recorded audit logs in the system. |
+| `GET`  | `/audit-logs/{id}` | Retrieves detailed information about a specific audit log by its ID. |
+| `GET`  | `/audit-logs/entity/{entityType}/{entityId}` | Retrieves all audit logs related to a specific entity. |
+
+### Alerts (`/alerts`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET`  | `/alerts` | Retrieves a list of all system alerts. |
+| `GET`  | `/alerts/status/{status}` | Retrieves alerts filtered by their current status (`ACTIVE`, `RESOLVED`, etc.). |
+| `PUT`  | `/alerts/{id}/resolve` | Marks a specific alert as `RESOLVED` after it has been reviewed by a bank employee. |
+
+### Audit Reports (`/reports`)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET`  | `/reports/activity` | Generates a statistical report of transaction volumes and account activity. <br> *Optional query parameters:* `?days={int}&accountId={long}` |
