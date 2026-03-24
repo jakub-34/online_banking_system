@@ -1,0 +1,123 @@
+package cz.muni.fi.pa165.banking.currency.service;
+
+import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
+import cz.muni.fi.pa165.banking.currency.data.repository.ExchangeRateRepository;
+import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.util.TestDataFactory;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ExchangeRateServiceTest {
+
+    @Mock
+    private ExchangeRateRepository exchangeRateRepository;
+
+    @InjectMocks
+    private ExchangeRateService exchangeRateService;
+
+    private ExchangeRate testRate;
+
+    @BeforeEach
+    void setUp() {
+        testRate = TestDataFactory.exchangeRateCzkToEur();
+    }
+
+    @Test
+    void findById_ExistingId_ReturnsExchangeRate() {
+        when(exchangeRateRepository.findById(1L)).thenReturn(Optional.of(testRate));
+
+        ExchangeRate result = exchangeRateService.findById(1L);
+
+        assertThat(result).isNotNull();
+        assertThat(result.getFromCurrencyCode()).isEqualTo("CZK");
+        assertThat(result.getToCurrencyCode()).isEqualTo("EUR");
+    }
+
+    @Test
+    void findById_NonExistingId_ThrowsResourceNotFoundException() {
+        when(exchangeRateRepository.findById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> exchangeRateService.findById(99L))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("Exchange rate not found with id: 99");
+    }
+
+    @Test
+    void findByFromAndTo_ExistingCodes_ReturnsExchangeRate() {
+        when(exchangeRateRepository.findByFromAndTo("CZK", "EUR")).thenReturn(Optional.of(testRate));
+
+        ExchangeRate result = exchangeRateService.findByFromAndTo("CZK", "EUR");
+
+        assertThat(result).isNotNull();
+        assertThat(result.getRate()).isEqualTo(new BigDecimal("0.04"));
+    }
+
+    @Test
+    void findAll_ReturnsListOfExchangeRates() {
+        when(exchangeRateRepository.findAll()).thenReturn(List.of(testRate));
+
+        List<ExchangeRate> results = exchangeRateService.findAll();
+
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).getFromCurrencyCode()).isEqualTo("CZK");
+    }
+
+    @Test
+    void save_SetsTimestampAndSavesRate() {
+        when(exchangeRateRepository.save(any(ExchangeRate.class))).thenReturn(testRate);
+
+        ExchangeRate rateToSave = new ExchangeRate();
+        rateToSave.setFromCurrencyCode("CZK");
+        rateToSave.setToCurrencyCode("EUR");
+        rateToSave.setRate(new BigDecimal("0.04"));
+
+        ExchangeRate savedRate = exchangeRateService.save(rateToSave);
+
+        assertThat(savedRate).isNotNull();
+        assertThat(rateToSave.getFetchedAt()).isNotNull();
+        verify(exchangeRateRepository, times(1)).save(rateToSave);
+    }
+
+    @Test
+    void convert_DifferentCurrencies_CalculatesCorrectlyAndRounds() {
+        when(exchangeRateRepository.findByFromAndTo("CZK", "EUR")).thenReturn(Optional.of(testRate));
+
+        BigDecimal amount = new BigDecimal("100");
+        BigDecimal result = exchangeRateService.convert("CZK", "EUR", amount);
+
+        assertThat(result).isEqualTo(new BigDecimal("4.00"));
+    }
+
+    @Test
+    void convert_SameCurrencies_ReturnsOriginalAmountWithoutCallingRepository() {
+        BigDecimal amount = new BigDecimal("100.50");
+        
+        BigDecimal result = exchangeRateService.convert("CZK", "czk", amount);
+
+        assertThat(result).isEqualTo(new BigDecimal("100.50"));
+        verify(exchangeRateRepository, never()).findByFromAndTo(anyString(), anyString());
+    }
+
+    @Test
+    void deleteById_ExistingId_DeletesRate() {
+        when(exchangeRateRepository.findById(1L)).thenReturn(Optional.of(testRate));
+
+        exchangeRateService.deleteById(1L);
+
+        verify(exchangeRateRepository, times(1)).deleteById(1L);
+    }
+}
