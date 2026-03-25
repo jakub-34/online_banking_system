@@ -1,11 +1,11 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import cz.muni.fi.pa165.banking.audit.api.AuditReportDto;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -61,32 +61,32 @@ public class AuditReportService {
     }
 
     private boolean filterByAccount(AuditLog log, Long accountId) {
-        
-		// Global report
-		if (accountId == null) {
+
+        // Global report
+        if (accountId == null) {
             return true;
         }
-        
+
         // Direct account action
         if ("ACCOUNT".equals(log.getEntityType())) {
             return accountId.equals(log.getEntityId());
         }
-        
+
         // Transaction action
         if ("TRANSACTION".equals(log.getEntityType()) && log.getDetails() != null) {
             try {
                 JsonNode json = objectMapper.readTree(log.getDetails());
-                
+
                 // Check if the account was either the sender or the receiver
                 boolean isSource = json.has("sourceAccountId") && json.get("sourceAccountId").asLong() == accountId;
                 boolean isDest = json.has("destinationAccountId") && json.get("destinationAccountId").asLong() == accountId;
-                
+
                 return isSource || isDest;
             } catch (Exception e) {
                 return false;
             }
         }
-        
+
         return false;
     }
 
@@ -99,11 +99,11 @@ public class AuditReportService {
 
                     // Parse details as JSON tree
                     JsonNode json = objectMapper.readTree(log.getDetails());
-                    
+
                     if (json.has("amount") && json.has("currency")) {
                         BigDecimal amount = new BigDecimal(json.get("amount").asText());
                         String currency = json.get("currency").asText();
-                        
+
                         // Accumulate amounts by currency
                         volumes.merge(currency, amount, BigDecimal::add);
                     }

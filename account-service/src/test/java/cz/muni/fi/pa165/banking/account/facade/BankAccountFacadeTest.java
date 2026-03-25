@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.account.api.BankAccountBasicViewDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountCreateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountDetailedViewDto;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
+import cz.muni.fi.pa165.banking.account.integration.AuditClient;
 import cz.muni.fi.pa165.banking.account.mappers.BankAccountMapper;
 import cz.muni.fi.pa165.banking.account.service.BankAccountService;
 import cz.muni.fi.pa165.banking.account.util.TestDataFactory;
@@ -27,6 +28,9 @@ class BankAccountFacadeTest {
 
     @Mock
     private BankAccountMapper bankAccountMapper;
+
+    @Mock
+    private AuditClient auditClient;
 
     @InjectMocks
     private BankAccountFacade bankAccountFacade;
