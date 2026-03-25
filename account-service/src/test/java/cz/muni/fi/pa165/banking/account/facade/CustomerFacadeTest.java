@@ -5,6 +5,7 @@ import cz.muni.fi.pa165.banking.account.api.CustomerCreateDto;
 import cz.muni.fi.pa165.banking.account.api.CustomerDetailedViewDto;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.model.Customer;
+import cz.muni.fi.pa165.banking.account.integration.AuditClient;
 import cz.muni.fi.pa165.banking.account.mappers.CustomerMapper;
 import cz.muni.fi.pa165.banking.account.service.BankAccountService;
 import cz.muni.fi.pa165.banking.account.service.CustomerService;
@@ -32,6 +33,9 @@ class CustomerFacadeTest {
 
     @Mock
     private CustomerMapper customerMapper;
+
+    @Mock
+    private AuditClient auditClient;
 
     @InjectMocks
     private CustomerFacade customerFacade;
@@ -106,6 +110,8 @@ class CustomerFacadeTest {
 
     @Test
     void deleteCustomer_customerExists_deletesSuccessfully() {
+        List<BankAccount> accounts = List.of(TestDataFactory.bankAccountEntity());
+        Mockito.when(bankAccountService.findByCustomerId(TestDataFactory.CUSTOMER_ID)).thenReturn(accounts);
         Mockito.doNothing().when(customerService).deleteCustomer(TestDataFactory.CUSTOMER_ID);
 
         customerFacade.deleteCustomer(TestDataFactory.CUSTOMER_ID);
