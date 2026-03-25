@@ -11,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -29,6 +30,7 @@ class AuditLogRestControllerWebMvcTest {
 
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+            .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
             .build();
 
     @Autowired
@@ -51,10 +53,10 @@ class AuditLogRestControllerWebMvcTest {
 
         String requestBody = """
                 {
-                    "entityType": "ACCOUNT",
-                    "entityId": 10,
+                    "entity_type": "ACCOUNT",
+                    "entity_id": 10,
                     "action": "CREATE",
-                    "performedBy": "admin"
+                    "performed_by": "admin"
                 }
                 """;
 
@@ -78,10 +80,10 @@ class AuditLogRestControllerWebMvcTest {
     void createLog_shouldReturn400WhenEntityTypeIsInvalid() throws Exception {
         String invalidBody = """
                 {
-                    "entityType": "INVALID_TYPE",
-                    "entityId": 1,
+                    "entity_type": "INVALID_TYPE",
+                    "entity_id": 1,
                     "action": "CREATE",
-                    "performedBy": "admin"
+                    "performed_by": "admin"
                 }
                 """;
 
@@ -94,11 +96,11 @@ class AuditLogRestControllerWebMvcTest {
 
     @Test
     void createLog_shouldReturn400WhenRequiredFieldsAreMissing() throws Exception {
-        // Missing action and performedBy
+        // Missing action and performed_by
         String invalidBody = """
                 {
-                    "entityType": "ACCOUNT",
-                    "entityId": 1
+                    "entity_type": "ACCOUNT",
+                    "entity_id": 1
                 }
                 """;
 
