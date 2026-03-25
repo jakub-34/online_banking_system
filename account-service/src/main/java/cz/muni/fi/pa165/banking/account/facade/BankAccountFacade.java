@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.account.api.BankAccountBasicViewDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountCreateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountDetailedViewDto;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
+import cz.muni.fi.pa165.banking.account.integration.AuditClient;
 import cz.muni.fi.pa165.banking.account.mappers.BankAccountMapper;
 import cz.muni.fi.pa165.banking.account.service.BankAccountService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,12 +18,15 @@ public class BankAccountFacade {
 
     private final BankAccountService bankAccountService;
     private final BankAccountMapper bankAccountMapper;
+    private final AuditClient auditClient;
 
     @Autowired
     public BankAccountFacade(BankAccountService bankAccountService,
-                             BankAccountMapper bankAccountMapper) {
+                             BankAccountMapper bankAccountMapper,
+                             AuditClient auditClient) {
         this.bankAccountService = bankAccountService;
         this.bankAccountMapper = bankAccountMapper;
+        this.auditClient = auditClient;
     }
 
     public BankAccountDetailedViewDto findById(Long id) {
@@ -36,6 +40,7 @@ public class BankAccountFacade {
     public BankAccountDetailedViewDto createAccount(BankAccountCreateDto dto) {
         BankAccount bankAccount = bankAccountMapper.mapToEntity(dto);
         BankAccount saved = bankAccountService.createAccount(bankAccount);
+        auditClient.logAction("ACCOUNT", saved.getId(), "ACCOUNT_CREATED", "account-service", null);
         return bankAccountMapper.mapToDetailedDto(saved);
     }
 
@@ -44,22 +49,32 @@ public class BankAccountFacade {
      * Only ACTIVE accounts can be frozen.
      */
     public BankAccountDetailedViewDto freezeAccount(Long id) {
-        return bankAccountMapper.mapToDetailedDto(bankAccountService.freezeAccount(id));
+        BankAccount account = bankAccountService.freezeAccount(id);
+        auditClient.logAction("ACCOUNT", id, "ACCOUNT_FROZEN", "account-service", null);
+        return bankAccountMapper.mapToDetailedDto(account);
     }
 
     public BankAccountDetailedViewDto unfreezeAccount(Long id) {
-        return bankAccountMapper.mapToDetailedDto(bankAccountService.unfreezeAccount(id));
+        BankAccount account = bankAccountService.unfreezeAccount(id);
+        auditClient.logAction("ACCOUNT", id, "ACCOUNT_UNFROZEN", "account-service", null);
+        return bankAccountMapper.mapToDetailedDto(account);
     }
 
     public BankAccountDetailedViewDto closeAccount(Long id) {
-        return bankAccountMapper.mapToDetailedDto(bankAccountService.closeAccount(id));
+        BankAccount account = bankAccountService.closeAccount(id);
+        auditClient.logAction("ACCOUNT", id, "ACCOUNT_CLOSED", "account-service", null);
+        return bankAccountMapper.mapToDetailedDto(account);
     }
 
     public BankAccountDetailedViewDto creditAccount(Long id, BigDecimal amount) {
-        return bankAccountMapper.mapToDetailedDto(bankAccountService.creditAccount(id, amount));
+        BankAccount account = bankAccountService.creditAccount(id, amount);
+        auditClient.logAction("ACCOUNT", id, "ACCOUNT_CREDITED", "account-service", "amount: " + amount);
+        return bankAccountMapper.mapToDetailedDto(account);
     }
 
     public BankAccountDetailedViewDto debitAccount(Long id, BigDecimal amount) {
-        return bankAccountMapper.mapToDetailedDto(bankAccountService.debitAccount(id, amount));
+        BankAccount account = bankAccountService.debitAccount(id, amount);
+        auditClient.logAction("ACCOUNT", id, "ACCOUNT_DEBITED", "account-service", "amount: " + amount);
+        return bankAccountMapper.mapToDetailedDto(account);
     }
 }
