@@ -7,14 +7,20 @@ import cz.muni.fi.pa165.banking.transaction.data.repository.TransactionRepositor
 import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
+import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
+import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -24,12 +30,16 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final AccountClient accountClient;
     private final CurrencyClient currencyClient;
+    private final AuditClient auditClient;
+    private final ObjectMapper objectMapper;
 
     @Autowired
-    public TransactionService(TransactionRepository transactionRepository, AccountClient accountClient, CurrencyClient currencyClient) {
+    public TransactionService(TransactionRepository transactionRepository, AccountClient accountClient, CurrencyClient currencyClient, AuditClient auditClient) {
         this.transactionRepository = transactionRepository;
         this.accountClient = accountClient;
         this.currencyClient = currencyClient;
+        this.auditClient = auditClient;
+        this.objectMapper = new ObjectMapper();
     }
 
     public Transaction findById(Long id) {
@@ -59,7 +69,9 @@ public class TransactionService {
         t.setExchangeRate(BigDecimal.ONE);
         t.setStatus(TransactionStatus.COMPLETED);
         t.setTimestamp(LocalDateTime.now());
-        return transactionRepository.save(t);
+        Transaction saved = transactionRepository.save(t);
+        logTransaction(saved);
+        return saved;
     }
 
     public Transaction createWithdraw(Long accountId, BigDecimal amount) {
@@ -76,7 +88,9 @@ public class TransactionService {
         t.setExchangeRate(BigDecimal.ONE);
         t.setStatus(TransactionStatus.COMPLETED);
         t.setTimestamp(LocalDateTime.now());
-        return transactionRepository.save(t);
+        Transaction saved = transactionRepository.save(t);
+        logTransaction(saved);
+        return saved;
     }
 
     public Transaction createTransfer(Long sourceId, Long destId, BigDecimal amount) {
@@ -106,10 +120,31 @@ public class TransactionService {
         t.setStatus(TransactionStatus.COMPLETED);
         t.setTimestamp(LocalDateTime.now());
         
-        // TODO: Call Audit Service
-        
-        return transactionRepository.save(t);
+        Transaction saved = transactionRepository.save(t);
+        logTransaction(saved);
+        return saved;
+    }
+
+    private void logTransaction(Transaction t) {
+        try {
+            AuditLogDto log = new AuditLogDto();
+            log.setEntityType("TRANSACTION");
+            log.setEntityId(t.getId());
+            log.setAction(t.getType().name());
+            log.setPerformedBy("system");
+
+            Map<String, Object> details = new HashMap<>();
+            details.put("amount", t.getAmount());
+            details.put("currency", t.getCurrency());
+            details.put("sourceAccountId", t.getSourceAccountId());
+            details.put("destinationAccountId", t.getDestinationAccountId());
+
+            log.setDetails(objectMapper.writeValueAsString(details));
+            auditClient.logAudit(log);
+        } catch (JsonProcessingException e) {
+            System.err.println("Failed to serialize audit log details: " + e.getMessage());
+        } catch (Exception e) {
+            System.err.println("Failed to send audit log: " + e.getMessage());
+        }
     }
 }
-
-

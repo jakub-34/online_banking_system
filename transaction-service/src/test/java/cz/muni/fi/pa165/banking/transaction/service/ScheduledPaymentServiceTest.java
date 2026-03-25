@@ -5,6 +5,7 @@ import cz.muni.fi.pa165.banking.transaction.data.enums.ScheduledPaymentStatus;
 import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepository;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
+import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -31,6 +32,9 @@ class ScheduledPaymentServiceTest {
 
     @Mock
     private AccountClient accountClient;
+
+    @Mock
+    private AuditClient auditClient;
 
     @InjectMocks
     private ScheduledPaymentService scheduledPaymentService;

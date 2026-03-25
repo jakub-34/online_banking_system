@@ -6,6 +6,8 @@ import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepository;
 import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
+import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
+import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -20,14 +22,17 @@ public class ScheduledPaymentService {
     private final ScheduledPaymentRepository scheduledPaymentRepository;
     private final TransactionService transactionService;
     private final AccountClient accountClient;
+    private final AuditClient auditClient;
 
     @Autowired
     public ScheduledPaymentService(ScheduledPaymentRepository scheduledPaymentRepository,
                                    TransactionService transactionService,
-                                   AccountClient accountClient) {
+                                   AccountClient accountClient,
+                                   AuditClient auditClient) {
         this.scheduledPaymentRepository = scheduledPaymentRepository;
         this.transactionService = transactionService;
         this.accountClient = accountClient;
+        this.auditClient = auditClient;
     }
 
     public ScheduledPayment createScheduledPayment(ScheduledPayment payment) {
@@ -38,15 +43,24 @@ public class ScheduledPaymentService {
         if (payment.getNextExecutionDate() == null) {
             payment.setNextExecutionDate(calculateNextExecutionDate(LocalDate.now(), payment.getRecurrence()));
         } else if (payment.getNextExecutionDate().isBefore(LocalDate.now())) {
-            // If user sets a past date, execute it immediately or start from future?
-            // For simplicity, let's enforce immediate execution in executeDuePayments or reset it.
-            // But simpler is to ensure it is at least today.
-            if (payment.getNextExecutionDate().isBefore(LocalDate.now())) {
-                payment.setNextExecutionDate(LocalDate.now());
-            }
+            payment.setNextExecutionDate(LocalDate.now());
         }
 
-        return scheduledPaymentRepository.save(payment);
+        ScheduledPayment saved = scheduledPaymentRepository.save(payment);
+
+        try {
+            AuditLogDto log = new AuditLogDto();
+            log.setEntityType("ACCOUNT");
+            log.setEntityId(saved.getSourceAccountId());
+            log.setAction("CREATE_SCHEDULED_PAYMENT");
+            log.setPerformedBy("system");
+            log.setDetails("Created scheduled payment " + saved.getId() + " to account " + saved.getDestinationAccountId());
+            auditClient.logAudit(log);
+        } catch (Exception e) {
+            System.err.println("Failed to send audit log: " + e.getMessage());
+        }
+
+        return saved;
     }
 
     public ScheduledPayment findById(Long id) {
@@ -71,35 +85,40 @@ public class ScheduledPaymentService {
             if (payment.getStatus() == ScheduledPaymentStatus.ACTIVE &&
                     (payment.getNextExecutionDate().isEqual(today) || payment.getNextExecutionDate().isBefore(today))) {
 
-                // Check if source account is active (not frozen/closed)
-                // This fulfills "Payments on frozen accounts are automatically skipped"
                 try {
                     if (!accountClient.isActive(payment.getSourceAccountId())) {
-                        // Skip this execution, maybe log it
                         continue;
                     }
-
-                    // Execute Transaction
+                    
                     transactionService.createTransfer(
                             payment.getSourceAccountId(),
                             payment.getDestinationAccountId(),
                             payment.getAmount()
                     );
 
-                    // Success
                     payment.setLastExecutedAt(LocalDateTime.now());
                     payment.setNextExecutionDate(calculateNextExecutionDate(today, payment.getRecurrence()));
                     payment.setFailureCount(0);
                     scheduledPaymentRepository.save(payment);
 
                 } catch (Exception e) {
-                    // Failure logic
                     payment.setFailureCount(payment.getFailureCount() + 1);
                     if (payment.getFailureCount() >= 3) {
                         payment.setStatus(ScheduledPaymentStatus.FAILED);
+                        
+                        try {
+                            AuditLogDto log = new AuditLogDto();
+                            log.setEntityType("ACCOUNT");
+                            log.setEntityId(payment.getSourceAccountId());
+                            log.setAction("SCHEDULED_PAYMENT_FAILED");
+                            log.setPerformedBy("system");
+                            log.setDetails("Scheduled payment " + payment.getId() + " failed 3 times and was deactivated.");
+                            auditClient.logAudit(log);
+                        } catch (Exception ex) {
+                            System.err.println("Failed to send audit log: " + ex.getMessage());
+                        }
                     }
                     scheduledPaymentRepository.save(payment);
-                    // Log error
                     System.err.println("Failed to execute scheduled payment " + payment.getId() + ": " + e.getMessage());
                 }
             }

@@ -4,8 +4,10 @@ import cz.muni.fi.pa165.banking.transaction.data.enums.TransactionType;
 import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
 import cz.muni.fi.pa165.banking.transaction.data.repository.TransactionRepository;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
+import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
 import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
+import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +37,9 @@ class TransactionServiceTest {
     @Mock
     private CurrencyClient currencyClient;
 
+    @Mock
+    private AuditClient auditClient;
+
     @InjectMocks
     private TransactionService transactionService;
 
@@ -48,34 +53,46 @@ class TransactionServiceTest {
     }
 
     @Test
-    void createDeposit_success() {
+    void createDeposit_success() throws Exception {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
-        when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
+            Transaction t = i.getArgument(0);
+            t.setId(100L);
+            return t;
+        });
 
-        Transaction result = transactionService.createDeposit(1L, TestDataFactory.AMOUNT_1000);
+        Transaction result = transactionService.createDeposit(1L, new BigDecimal("200"));
 
         assertNotNull(result);
         assertEquals(TransactionType.DEPOSIT, result.getType());
-        assertEquals(TestDataFactory.AMOUNT_1000, result.getAmount());
+        assertEquals(new BigDecimal("200"), result.getAmount());
         assertEquals("CZK", result.getCurrency());
-        verify(accountClient).credit(1L, TestDataFactory.AMOUNT_1000);
+        verify(accountClient).credit(1L, new BigDecimal("200"));
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(auditClient).logAudit(any(AuditLogDto.class));
     }
 
     @Test
-    void createWithdraw_success() {
+    void createWithdraw_success() throws Exception {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
-        when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
+            Transaction t = i.getArgument(0);
+            t.setId(100L);
+            return t;
+        });
 
-        Transaction result = transactionService.createWithdraw(1L, TestDataFactory.AMOUNT_100);
+        Transaction result = transactionService.createWithdraw(1L, new BigDecimal("200"));
 
         assertNotNull(result);
         assertEquals(TransactionType.WITHDRAWAL, result.getType());
-        assertEquals(TestDataFactory.AMOUNT_100, result.getAmount());
-        verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
+        assertEquals(new BigDecimal("200"), result.getAmount());
+        verify(accountClient).debit(1L, new BigDecimal("200"));
+        verify(transactionRepository).save(any(Transaction.class));
+        verify(auditClient).logAudit(any(AuditLogDto.class));
     }
 
     @Test
-    void createTransfer_sameCurrency_success() {
+    void createTransfer_sameCurrency_success() throws Exception {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(accountClient.getAccount(2L)).thenReturn(destAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
@@ -89,10 +106,11 @@ class TransactionServiceTest {
         
         verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
         verify(accountClient).credit(2L, TestDataFactory.AMOUNT_100);
+        verify(auditClient).logAudit(any(AuditLogDto.class));
     }
     
     @Test
-    void createTransfer_diffCurrency_success() {
+    void createTransfer_diffCurrency_success() throws Exception {
         destAccount.setCurrencyCode("EUR");
         BigDecimal exchangeRate = new BigDecimal("0.04"); 
         BigDecimal convertedAmount = TestDataFactory.AMOUNT_100.multiply(exchangeRate);
@@ -111,6 +129,7 @@ class TransactionServiceTest {
         
         verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
         verify(accountClient).credit(2L, convertedAmount);
+        verify(auditClient).logAudit(any(AuditLogDto.class));
     }
 
     @Test
