@@ -5,6 +5,7 @@ import cz.muni.fi.pa165.banking.account.api.CustomerCreateDto;
 import cz.muni.fi.pa165.banking.account.api.CustomerDetailedViewDto;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.model.Customer;
+import cz.muni.fi.pa165.banking.account.integration.AuditClient;
 import cz.muni.fi.pa165.banking.account.mappers.CustomerMapper;
 import cz.muni.fi.pa165.banking.account.service.BankAccountService;
 import cz.muni.fi.pa165.banking.account.service.CustomerService;
@@ -19,14 +20,17 @@ public class CustomerFacade {
     private final CustomerService customerService;
     private final BankAccountService bankAccountService;
     private final CustomerMapper customerMapper;
+    private final AuditClient auditClient;
 
     @Autowired
     public CustomerFacade(CustomerService customerService,
                           BankAccountService bankAccountService,
-                          CustomerMapper customerMapper) {
+                          CustomerMapper customerMapper,
+                          AuditClient auditClient) {
         this.customerService = customerService;
         this.bankAccountService = bankAccountService;
         this.customerMapper = customerMapper;
+        this.auditClient = auditClient;
     }
 
     public CustomerDetailedViewDto findById(Long id) {
@@ -54,6 +58,9 @@ public class CustomerFacade {
                 dto.getPreferredCurrency() != null ? dto.getPreferredCurrency() : "CZK");
         BankAccount savedAccount = bankAccountService.createAccount(defaultAccount);
 
+        auditClient.logAction("ACCOUNT", savedAccount.getId(), "CUSTOMER_CREATED", "account-service",
+                "customerId: " + savedCustomer.getId());
+
         savedCustomer.setAccounts(List.of(savedAccount));
         return customerMapper.mapToDetailedDto(savedCustomer);
     }
@@ -61,11 +68,24 @@ public class CustomerFacade {
     public CustomerDetailedViewDto updateCustomer(Long id, CustomerCreateDto dto) {
         Customer updatedData = customerMapper.mapToEntity(dto);
         Customer updated = customerService.updateCustomer(id, updatedData);
-        updated.setAccounts(bankAccountService.findByCustomerId(id));
+        List<BankAccount> accounts = bankAccountService.findByCustomerId(id);
+        updated.setAccounts(accounts);
+
+        if (!accounts.isEmpty()) {
+            auditClient.logAction("ACCOUNT", accounts.get(0).getId(), "CUSTOMER_UPDATED", "account-service",
+                    "customerId: " + id);
+        }
+
         return customerMapper.mapToDetailedDto(updated);
     }
 
     public void deleteCustomer(Long id) {
+        List<BankAccount> accounts = bankAccountService.findByCustomerId(id);
         customerService.deleteCustomer(id);
+
+        if (!accounts.isEmpty()) {
+            auditClient.logAction("ACCOUNT", accounts.get(0).getId(), "CUSTOMER_DELETED", "account-service",
+                    "customerId: " + id);
+        }
     }
 }
