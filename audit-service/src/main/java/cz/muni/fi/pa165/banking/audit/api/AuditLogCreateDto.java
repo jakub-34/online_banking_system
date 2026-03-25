@@ -2,10 +2,12 @@ package cz.muni.fi.pa165.banking.audit.api;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 
 public class AuditLogCreateDto {
 
 	@NotBlank
+    @Pattern(regexp = "^(ACCOUNT|TRANSACTION|CURRENCY)$", message = "Entity type must be exactly one of: ACCOUNT, TRANSACTION, CURRENCY")
     private String entityType;
 
     @NotNull
