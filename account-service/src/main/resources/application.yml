@@ -6,3 +6,7 @@ server:
 spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+services:
+  audit:
+    url: http://localhost:8084/api/v1
