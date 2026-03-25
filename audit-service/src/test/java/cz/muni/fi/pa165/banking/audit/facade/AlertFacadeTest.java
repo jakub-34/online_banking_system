@@ -8,6 +8,7 @@ import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.audit.mappers.AlertMapper;
 import cz.muni.fi.pa165.banking.audit.service.AlertService;
+import cz.muni.fi.pa165.banking.audit.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -71,14 +72,10 @@ class AlertFacadeTest {
 
     @Test
     void getAlertsByStatus_shouldReturnFilteredMappedDtos() {
-        Alert openAlert = new Alert();
-        openAlert.setId(1L);
-        openAlert.setStatus(AlertStatus.OPEN);
+        Alert openAlert = TestDataFactory.alertEntity();
         List<Alert> alerts = List.of(openAlert);
 
-        AlertBasicViewDto dto = new AlertBasicViewDto();
-        dto.setId(1L);
-        dto.setStatus(AlertStatus.OPEN);
+        AlertBasicViewDto dto = TestDataFactory.alertBasicViewDto();
         List<AlertBasicViewDto> dtos = List.of(dto);
 
         when(alertService.findAlertsByStatus(AlertStatus.OPEN)).thenReturn(alerts);

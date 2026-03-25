@@ -7,6 +7,7 @@ import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.audit.mappers.AuditLogMapper;
 import cz.muni.fi.pa165.banking.audit.service.AuditLogService;
+import cz.muni.fi.pa165.banking.audit.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -73,14 +74,12 @@ class AuditLogFacadeTest {
 
     @Test
     void getAllLogs_shouldReturnMappedBasicDtoList() {
-        AuditLog log1 = new AuditLog();
-        log1.setId(1L);
+        AuditLog log1 = TestDataFactory.auditLogEntity();
         AuditLog log2 = new AuditLog();
         log2.setId(2L);
         List<AuditLog> logs = List.of(log1, log2);
 
-        AuditLogBasicViewDto dto1 = new AuditLogBasicViewDto();
-        dto1.setId(1L);
+        AuditLogBasicViewDto dto1 = TestDataFactory.auditLogBasicViewDto();
         AuditLogBasicViewDto dto2 = new AuditLogBasicViewDto();
         dto2.setId(2L);
         List<AuditLogBasicViewDto> dtos = List.of(dto1, dto2);
@@ -145,27 +144,21 @@ class AuditLogFacadeTest {
 
     @Test
     void getLogsByEntity_shouldReturnMappedBasicDtoList() {
-        AuditLog log1 = new AuditLog();
-        log1.setId(1L);
-        log1.setEntityId(42L);
-        log1.setEntityType("ACCOUNT");
+        AuditLog log1 = TestDataFactory.auditLogEntity();
         List<AuditLog> logs = List.of(log1);
 
-        AuditLogBasicViewDto dto1 = new AuditLogBasicViewDto();
-        dto1.setId(1L);
-        dto1.setEntityId(42L);
-        dto1.setEntityType("ACCOUNT");
+        AuditLogBasicViewDto dto1 = TestDataFactory.auditLogBasicViewDto();
         List<AuditLogBasicViewDto> dtos = List.of(dto1);
 
-        when(auditLogService.findLogsByEntity(42L, "ACCOUNT")).thenReturn(logs);
+        when(auditLogService.findLogsByEntity(TestDataFactory.ENTITY_ID, TestDataFactory.ENTITY_TYPE_ACCOUNT)).thenReturn(logs);
         when(auditLogMapper.mapToBasicDtoList(logs)).thenReturn(dtos);
 
-        List<AuditLogBasicViewDto> result = auditLogFacade.getLogsByEntity(42L, "ACCOUNT");
+        List<AuditLogBasicViewDto> result = auditLogFacade.getLogsByEntity(TestDataFactory.ENTITY_ID, TestDataFactory.ENTITY_TYPE_ACCOUNT);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getEntityId()).isEqualTo(42L);
-        assertThat(result.get(0).getEntityType()).isEqualTo("ACCOUNT");
-        verify(auditLogService).findLogsByEntity(42L, "ACCOUNT");
+        assertThat(result.get(0).getEntityId()).isEqualTo(TestDataFactory.ENTITY_ID);
+        assertThat(result.get(0).getEntityType()).isEqualTo(TestDataFactory.ENTITY_TYPE_ACCOUNT);
+        verify(auditLogService).findLogsByEntity(TestDataFactory.ENTITY_ID, TestDataFactory.ENTITY_TYPE_ACCOUNT);
         verify(auditLogMapper).mapToBasicDtoList(logs);
     }
 }

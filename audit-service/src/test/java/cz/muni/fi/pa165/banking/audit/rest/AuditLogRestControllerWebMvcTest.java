@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.audit.api.AuditLogBasicViewDto;
 import cz.muni.fi.pa165.banking.audit.api.AuditLogDetailedViewDto;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.audit.facade.AuditLogFacade;
+import cz.muni.fi.pa165.banking.audit.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -15,7 +16,6 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,13 +41,7 @@ class AuditLogRestControllerWebMvcTest {
 
     @Test
     void createLog_shouldReturn201WithDetailedDto() throws Exception {
-        AuditLogDetailedViewDto detailedDto = new AuditLogDetailedViewDto();
-        detailedDto.setId(1L);
-        detailedDto.setEntityType("ACCOUNT");
-        detailedDto.setEntityId(10L);
-        detailedDto.setAction("CREATE");
-        detailedDto.setPerformedBy("admin");
-        detailedDto.setTimestamp(LocalDateTime.of(2026, 1, 1, 10, 0));
+        AuditLogDetailedViewDto detailedDto = TestDataFactory.auditLogDetailedViewDto();
 
         when(auditLogFacade.createAuditLog(any())).thenReturn(detailedDto);
 
@@ -70,10 +64,10 @@ class AuditLogRestControllerWebMvcTest {
                 .getContentAsString(StandardCharsets.UTF_8);
 
         AuditLogDetailedViewDto result = JSON_MAPPER.readValue(responseJson, AuditLogDetailedViewDto.class);
-        assertThat(result.getId()).isEqualTo(1L);
-        assertThat(result.getEntityType()).isEqualTo("ACCOUNT");
-        assertThat(result.getAction()).isEqualTo("CREATE");
-        assertThat(result.getPerformedBy()).isEqualTo("admin");
+        assertThat(result.getId()).isEqualTo(TestDataFactory.AUDIT_LOG_ID);
+        assertThat(result.getEntityType()).isEqualTo(TestDataFactory.ENTITY_TYPE_ACCOUNT);
+        assertThat(result.getAction()).isEqualTo(TestDataFactory.ACTION);
+        assertThat(result.getPerformedBy()).isEqualTo(TestDataFactory.PERFORMED_BY);
     }
 
     @Test
@@ -113,9 +107,7 @@ class AuditLogRestControllerWebMvcTest {
 
     @Test
     void getAllLogs_shouldReturn200WithList() throws Exception {
-        AuditLogBasicViewDto dto1 = new AuditLogBasicViewDto();
-        dto1.setId(1L);
-        dto1.setEntityType("ACCOUNT");
+        AuditLogBasicViewDto dto1 = TestDataFactory.auditLogBasicViewDto();
         AuditLogBasicViewDto dto2 = new AuditLogBasicViewDto();
         dto2.setId(2L);
         dto2.setEntityType("TRANSACTION");
