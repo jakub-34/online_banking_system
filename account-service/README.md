@@ -56,6 +56,7 @@ cz.muni.fi.pa165.banking.account
 │   ├── BankAccountDetailedViewDto    -- output: detail view
 │   └── BalanceUpdateDto              -- input: credit/debit operations
 ├── config/
+│   ├── ClientConfig                  -- RestClient bean for inter-service HTTP calls
 │   └── ServiceConfig                 -- Spring configuration
 ├── data/
 │   ├── enums/
@@ -72,8 +73,10 @@ cz.muni.fi.pa165.banking.account
 │   ├── ResourceNotFoundException
 │   └── InsufficientFundsException
 ├── facade/
-│   ├── CustomerFacade                -- onboarding logic, entity-DTO mapping
-│   └── BankAccountFacade             -- account lifecycle operations
+│   ├── CustomerFacade                -- onboarding logic, entity-DTO mapping, audit logging
+│   └── BankAccountFacade             -- account lifecycle operations, audit logging
+├── integration/
+│   └── AuditClient                   -- HTTP client for audit-service (fire-and-forget)
 ├── mappers/
 │   ├── CustomerMapper                -- MapStruct, componentModel = "spring"
 │   └── BankAccountMapper
@@ -131,6 +134,24 @@ All errors return an `ApiError` body:
 | `400` | Validation errors, illegal state transitions, duplicate email, insufficient funds |
 | `404` | Entity not found |
 | `500` | Unexpected server error |
+
+## Audit Logging
+
+All significant operations are logged to the **audit-service** via `POST /api/v1/audit-logs`. The `AuditClient` sends requests in a fire-and-forget manner — audit failures are silently caught and never break account operations.
+
+| Operation | Action Logged | Details |
+|-----------|--------------|---------|
+| Create customer | `CUSTOMER_CREATED` | customerId |
+| Update customer | `CUSTOMER_UPDATED` | customerId |
+| Delete customer | `CUSTOMER_DELETED` | customerId |
+| Create account | `ACCOUNT_CREATED` | — |
+| Freeze account | `ACCOUNT_FROZEN` | — |
+| Unfreeze account | `ACCOUNT_UNFROZEN` | — |
+| Close account | `ACCOUNT_CLOSED` | — |
+| Credit account | `ACCOUNT_CREDITED` | amount |
+| Debit account | `ACCOUNT_DEBITED` | amount |
+
+All logs use `entityType: ACCOUNT` and `performedBy: account-service`.
 
 ## Non-Trivial Business Logic
 
@@ -190,3 +211,4 @@ mvn test -pl account-service
 | `server.port` | `8081` | HTTP port |
 | `server.servlet.context-path` | `/api/v1` | API base path |
 | `spring.jackson.property-naming-strategy` | `SNAKE_CASE` | JSON field naming |
+| `services.audit.url` | `http://localhost:8084/api/v1` | Audit-service base URL |
