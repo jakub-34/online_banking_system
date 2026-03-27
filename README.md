@@ -56,39 +56,45 @@ Manages customer registration, profile management, and bank account lifecycle. E
 
 **Entities**: `Customer`, `BankAccount`
 
-**Non-trivial business logic**:
-- **Account freeze/unfreeze with cascading effects** — When a bank employee freezes an account, the service notifies the Transaction Service to pause all scheduled payments linked to that account. Unfreezing resumes them. Accounts with pending transactions cannot be closed.
-- **Customer onboarding with validation** — Registration validates uniqueness constraints (email, national ID), creates a default bank account in the customer's preferred currency, and applies initial account limits based on customer verification tier.
+**Functionality**:
+- Account state transitions (ACTIVE → FROZEN → ACTIVE, ACTIVE → CLOSED) with validation at each step: only ACTIVE accounts can be frozen, only FROZEN accounts can be unfrozen, closing requires zero balance, and debit/credit are rejected on non-ACTIVE accounts
+- Insufficient balance on debit throws a dedicated `InsufficientFundsException`
+- Customer registration and email updates enforce uniqueness — duplicate email throws `IllegalArgumentException`
+- All account and customer events are logged to the Audit Service
 
 ### Transaction Service
 
-Handles all financial operations — deposits, withdrawals, and transfers between accounts. Manages scheduled (recurring) payments. Validates sufficient funds by calling the Account Service to verify account status and balances. For cross-currency transfers, calls the Currency Service to obtain exchange rates.
+Handles all financial operations — deposits, withdrawals, and transfers between accounts. Manages scheduled (recurring) payments. Calls the Account Service to verify account status and update balances, and the Currency Service to obtain exchange rates for cross-currency transfers.
 
 **Entities**: `Transaction`, `ScheduledPayment`
 
-**Non-trivial business logic**:
-- **Cross-currency transfer with exchange rate conversion** — When a transfer involves accounts with different currencies, the service fetches the current exchange rate from the Currency Service, calculates the converted amount, records both source and destination amounts in the transaction, and atomically updates both account balances via the Account Service.
-- **Scheduled payment execution engine** — A `@Scheduled` background job periodically scans for due scheduled payments, executes them as transfers, handles failures with retry logic (marking as failed after max retries), and computes the next execution date based on the recurrence rule (daily, weekly, monthly). Payments on frozen accounts are automatically skipped.
+**Functionality**:
+- For cross-currency transfers, fetches the current exchange rate from the Currency Service, computes the converted amount, records both original and converted amounts in the transaction, and updates both account balances via the Account Service
+- A `@Scheduled` background job (configurable cron) scans for due payments, executes them as transfers, tracks failure count with a retry limit before marking the payment as FAILED, and computes the next execution date based on the recurrence rule (DAILY, WEEKLY, MONTHLY)
+- Payments linked to frozen accounts are automatically skipped during execution
+- All transaction and scheduled payment events are logged to the Audit Service
 
 ### Currency Service
 
-Maintains supported currencies and their exchange rates. Provides conversion calculations for the Transaction Service. Fetches exchange rates from an external API (mocked with WireMock in tests). Produces statistical reports on exchange rate trends for bank employees.
+Maintains supported currencies and their exchange rates. Provides conversion calculations used by the Transaction Service for cross-currency transfers.
 
 **Entities**: `Currency`, `ExchangeRate`
 
-**Non-trivial business logic**:
-- **Exchange rate fetching with caching and fallback** — A scheduled job fetches current exchange rates from an external provider. Rates are cached with a configurable TTL. If the external API is unavailable, the service falls back to the last known rates and logs a warning. Includes staleness detection to alert employees when rates are outdated.
-- **Exchange rate statistical reports** — Computes statistical summaries (min, max, average, trend direction) for currency pairs over configurable time periods. Employees can generate reports showing currency volatility and historical trends.
+**Functionality**:
+- `convert` endpoint computes the converted amount using `BigDecimal` arithmetic with `HALF_UP` rounding to 2 decimal places; same-currency conversions (case-insensitive) short-circuit without hitting the repository
+- Currency creation enforces ISO code uniqueness — duplicate code throws `IllegalArgumentException`
+- Exchange rate saves auto-stamp `fetchedAt` with the current timestamp
 
 ### Audit Service
 
-Records all significant actions across the system for compliance and monitoring. Other services call this service to log events (account creation, transactions, status changes). Detects irregular transaction patterns and produces statistical reports on transaction volumes and customer activity for bank employees.
+Records all significant actions across the system for compliance and monitoring. Other services call this service to log events (account creation, transactions, status changes). Detects irregular activity patterns and produces statistical reports on transaction volumes and customer activity.
 
 **Entities**: `AuditLog`, `Alert`
 
-**Non-trivial business logic**:
-- **Irregular activity detection** — When a new audit log entry for a transaction is recorded, the service evaluates a set of detection rules: (a) single transaction exceeding a configurable threshold, (b) more than N transactions from one account within a time window, (c) transactions outside the customer's typical activity hours. When a rule triggers, an `Alert` is created and flagged for employee review.
-- **Transaction volume statistical reports** — Aggregates audit log data to produce reports summarizing total transaction counts by type, total deposits and withdrawals, average transaction values, peak usage hours, and most active accounts over selected time periods.
+**Functionality**:
+- Evaluates each incoming log entry against two detection rules: high-velocity activity (3 or more actions from the same account within 60 seconds → HIGH severity alert) and night-time activity (any transaction between 00:00 and 05:00 → LOW severity alert)
+- Alerts can be listed by status and resolved by employees via a dedicated endpoint
+- Activity reports aggregate log data by action type, account, and hour — producing total counts, transaction volumes by currency, peak usage hours, and most active accounts over a configurable time window
 
 ## Inter-Service Communication
 
@@ -98,8 +104,6 @@ Records all significant actions across the system for compliance and monitoring.
 | Transaction Service | Currency Service | Get exchange rates for cross-currency transfers |
 | Transaction Service | Audit Service | Log transaction events |
 | Account Service | Audit Service | Log account creation, status changes |
-| Account Service | Transaction Service | Notify to pause/resume scheduled payments on freeze/unfreeze |
-| Currency Service | Audit Service | Log exchange rate refresh events |
 
 Communication between services uses synchronous REST calls via Spring's `RestClient`.
 
@@ -111,3 +115,10 @@ Communication between services uses synchronous REST calls via Spring's `RestCli
 ## Class Diagram — DTOs
 
 ![Class Diagram - DTO](diagrams/class_diagram.png)
+
+## GenAI Usage Disclosure
+
+Generative AI tools (e.g., ChatGPT) were used as assistance during the development process.
+They were mainly used for general consultation, support during work, and occasionally for tasks such as drafting unit tests or checking code against common best practices.
+
+All generated content was reviewed and adjusted by the authors, and all final decisions and implementations were carried out by the authors.

@@ -19,6 +19,9 @@
 
     <modules>
         <module>account-service</module>
+        <module>currency-service</module>
+        <module>transaction-service</module>
+        <module>audit-service</module>
     </modules>
 
     <properties>
