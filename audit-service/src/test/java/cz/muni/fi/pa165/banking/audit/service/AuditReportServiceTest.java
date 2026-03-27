@@ -1,6 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import cz.muni.fi.pa165.banking.audit.api.AuditReportDto;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
