@@ -1,12 +1,22 @@
 package cz.muni.fi.pa165.banking.transaction.integration.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 import java.math.BigDecimal;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountDto {
     private Long id;
+
+    @JsonProperty("account_number")
     private String accountNumber;
+
     private BigDecimal balance;
+
+    @JsonProperty("currency_code")
     private String currencyCode; // Will be mapped from enum or string
+
     private String status; // ACTIVE, FROZEN, CLOSED
 
     public Long getId() {
