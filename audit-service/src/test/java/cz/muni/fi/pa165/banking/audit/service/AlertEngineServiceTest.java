@@ -35,7 +35,7 @@ class AlertEngineServiceTest {
         // Arrange
         AuditLog log = new AuditLog();
         log.setEntityType("UNKNOWN_TYPE");
-        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 3, 0)); // I když je to v noci
+        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 3, 0)); // Even though it's night
 
         // Act
         alertEngineService.evaluate(log);
@@ -51,7 +51,7 @@ class AlertEngineServiceTest {
         AuditLog log = new AuditLog();
         log.setEntityType("TRANSACTION");
         log.setEntityId(100L);
-        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 2, 30)); // 02:30 ráno (podezřelé)
+        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 2, 30)); // 02:30 morning (suspicious)
 
         when(auditLogRepositoryMock.findByEntityIdAndEntityType(100L, "TRANSACTION"))
                 .thenReturn(Collections.emptyList());

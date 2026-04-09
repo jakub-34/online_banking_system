@@ -21,7 +21,7 @@ public class AlertEngineService {
     }
 
 	public void evaluate(AuditLog log) {
-        // Zajímají nás pouze logy, které se týkají bankovních účtů a transakcí
+        // We are only interested in logs that relate to bank accounts and transactions
         if (!"BANK_ACCOUNT".equalsIgnoreCase(log.getEntityType()) && !"TRANSACTION".equalsIgnoreCase(log.getEntityType())) {
             return;
         }
