@@ -3,12 +3,16 @@ package cz.muni.fi.pa165.banking.audit.service;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
 public class AuditLogService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditLogService.class);
 
 	private final AuditLogRepository auditLogRepository;
 	private final AlertEngineService alertEngineService;
@@ -18,11 +22,15 @@ public class AuditLogService {
         this.alertEngineService = alertEngineService;
     }
 
-    public AuditLog saveLog(AuditLog log) {
-		// Evaluate the log for potential alerts before saving
-		alertEngineService.evaluate(log);
+    public AuditLog saveLog(AuditLog auditLog) {
+		
+        try {
+            alertEngineService.evaluate(auditLog);
+        } catch (Exception e) {
+            log.error("AlertEngine encountered an error. The log will still be saved. Error: {}", e.getMessage(), e);
+        }
 
-        return auditLogRepository.save(log);
+        return auditLogRepository.save(auditLog);
     }
 
     public List<AuditLog> findAllLogs() {

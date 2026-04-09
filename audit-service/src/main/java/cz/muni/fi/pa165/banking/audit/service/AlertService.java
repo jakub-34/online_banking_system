@@ -33,6 +33,10 @@ public class AlertService {
         Alert alert = alertRepository.findById(alertId)
                 .orElseThrow(() -> new ResourceNotFoundException("Alert with ID " + alertId + " not found"));
         
+        if (alert.getStatus() == AlertStatus.RESOLVED) {
+            throw new IllegalStateException("Alert with ID " + alertId + " is already resolved.");
+        }
+
         alert.setStatus(AlertStatus.RESOLVED);
         return alertRepository.save(alert);
     }
