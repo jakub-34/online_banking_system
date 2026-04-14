@@ -12,6 +12,8 @@ import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -27,6 +29,8 @@ import java.util.stream.Stream;
 @Service
 public class TransactionService {
 
+    private static final Logger log = LoggerFactory.getLogger(TransactionService.class);
+
     private final TransactionRepository transactionRepository;
     private final AccountClient accountClient;
     private final CurrencyClient currencyClient;
@@ -34,12 +38,16 @@ public class TransactionService {
     private final ObjectMapper objectMapper;
 
     @Autowired
-    public TransactionService(TransactionRepository transactionRepository, AccountClient accountClient, CurrencyClient currencyClient, AuditClient auditClient) {
+    public TransactionService(TransactionRepository transactionRepository,
+                              AccountClient accountClient,
+                              CurrencyClient currencyClient,
+                              AuditClient auditClient,
+                              ObjectMapper objectMapper) {
         this.transactionRepository = transactionRepository;
         this.accountClient = accountClient;
         this.currencyClient = currencyClient;
         this.auditClient = auditClient;
-        this.objectMapper = new ObjectMapper();
+        this.objectMapper = objectMapper;
     }
 
     public Transaction findById(Long id) {
@@ -94,6 +102,10 @@ public class TransactionService {
     }
 
     public Transaction createTransfer(Long sourceId, Long destId, BigDecimal amount) {
+        if (sourceId.equals(destId)) {
+            throw new IllegalArgumentException("Source and destination accounts must be different");
+        }
+
         AccountDto sourceAccount = accountClient.getAccount(sourceId);
         AccountDto destAccount = accountClient.getAccount(destId);
 
@@ -142,9 +154,9 @@ public class TransactionService {
             log.setDetails(objectMapper.writeValueAsString(details));
             auditClient.logAudit(log);
         } catch (JsonProcessingException e) {
-            System.err.println("Failed to serialize audit log details: " + e.getMessage());
+            log.warn("Failed to serialize audit log details for transactionId={}", t.getId(), e);
         } catch (Exception e) {
-            System.err.println("Failed to send audit log: " + e.getMessage());
+            log.warn("Failed to send audit log for transactionId={}", t.getId(), e);
         }
     }
 }

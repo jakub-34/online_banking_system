@@ -28,6 +28,7 @@ public class ScheduledPaymentCreateDto {
     private Recurrence recurrence;
 
     @Schema(description = "Date of the first payment execution", example = "2024-01-01")
+    @NotNull
     @FutureOrPresent
     private LocalDate startDate;
 

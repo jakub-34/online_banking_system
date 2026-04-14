@@ -15,10 +15,10 @@ public interface ScheduledPaymentMapper {
     ScheduledPaymentDetailedViewDto mapToDetailedDto(ScheduledPayment scheduledPayment);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "status", constant = "ACTIVE")
-    @Mapping(target = "createdAt", expression = "java(java.time.LocalDateTime.now())")
+    @Mapping(target = "status", ignore = true)
+    @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "lastExecutedAt", ignore = true)
-    @Mapping(target = "failureCount", constant = "0")
+    @Mapping(target = "failureCount", ignore = true)
     @Mapping(target = "nextExecutionDate", source = "startDate")
     ScheduledPayment mapToEntity(ScheduledPaymentCreateDto dto);
 

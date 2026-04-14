@@ -1,57 +1,40 @@
 package cz.muni.fi.pa165.banking.transaction.integration;
 
-import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.service.annotation.GetExchange;
+import org.springframework.web.service.annotation.PutExchange;
 
 import java.math.BigDecimal;
-import java.util.Map;
 
-@Component
-public class AccountClient {
+public interface AccountClient {
 
-    private final RestClient restClient;
-    private final String accountServiceUrl;
+    @GetExchange("/accounts/{id}")
+    AccountDto getAccount(@PathVariable("id") Long id);
 
-    public AccountClient(RestClient restClient, @Value("${services.account.url:http://localhost:8081}") String accountServiceUrl) {
-        this.restClient = restClient;
-        this.accountServiceUrl = accountServiceUrl;
+    @PutExchange("/accounts/{id}/credit")
+    void creditRaw(@PathVariable("id") Long id, @RequestBody BalanceUpdateRequest request);
+
+    @PutExchange("/accounts/{id}/debit")
+    void debitRaw(@PathVariable("id") Long id, @RequestBody BalanceUpdateRequest request);
+
+    default void credit(Long id, BigDecimal amount) {
+        creditRaw(id, new BalanceUpdateRequest(amount));
     }
 
-    public AccountDto getAccount(Long id) {
-        return restClient.get()
-                .uri(accountServiceUrl + "/accounts/{id}", id)
-                .retrieve()
-                .body(AccountDto.class);
+    default void debit(Long id, BigDecimal amount) {
+        debitRaw(id, new BalanceUpdateRequest(amount));
     }
 
-    public void credit(Long id, BigDecimal amount) {
-        restClient.put()
-                .uri(accountServiceUrl + "/accounts/{id}/credit", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("amount", amount))
-                .retrieve()
-                .toBodilessEntity();
+    default boolean isActive(Long id) {
+        try {
+            AccountDto account = getAccount(id);
+            return "ACTIVE".equalsIgnoreCase(account.getStatus());
+        } catch (Exception e) {
+            return false;
+        }
     }
 
-    public void debit(Long id, BigDecimal amount) {
-        restClient.put()
-                .uri(accountServiceUrl + "/accounts/{id}/debit", id)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(Map.of("amount", amount))
-                .retrieve()
-                .toBodilessEntity();
-    }
-    
-    public boolean isActive(Long id) {
-         try {
-             AccountDto account = getAccount(id);
-             return "ACTIVE".equalsIgnoreCase(account.getStatus());
-         } catch (Exception e) {
-             return false;
-         }
-    }
+    record BalanceUpdateRequest(BigDecimal amount) {}
 }

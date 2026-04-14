@@ -9,6 +9,7 @@ import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +41,9 @@ class TransactionServiceTest {
     @Mock
     private AuditClient auditClient;
 
+    @Mock
+    private ObjectMapper objectMapper;
+
     @InjectMocks
     private TransactionService transactionService;
 
@@ -53,7 +57,7 @@ class TransactionServiceTest {
     }
 
     @Test
-    void createDeposit_success() throws Exception {
+    void createDeposit_success() {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
             Transaction t = i.getArgument(0);
@@ -73,7 +77,7 @@ class TransactionServiceTest {
     }
 
     @Test
-    void createWithdraw_success() throws Exception {
+    void createWithdraw_success() {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
             Transaction t = i.getArgument(0);
@@ -92,7 +96,7 @@ class TransactionServiceTest {
     }
 
     @Test
-    void createTransfer_sameCurrency_success() throws Exception {
+    void createTransfer_sameCurrency_success() {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(accountClient.getAccount(2L)).thenReturn(destAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
@@ -110,7 +114,7 @@ class TransactionServiceTest {
     }
     
     @Test
-    void createTransfer_diffCurrency_success() throws Exception {
+    void createTransfer_diffCurrency_success() {
         destAccount.setCurrencyCode("EUR");
         BigDecimal exchangeRate = new BigDecimal("0.04"); 
         BigDecimal convertedAmount = TestDataFactory.AMOUNT_100.multiply(exchangeRate);
@@ -124,12 +128,21 @@ class TransactionServiceTest {
 
         assertEquals(TransactionType.TRANSFER, result.getType());
         assertEquals(TestDataFactory.AMOUNT_100, result.getAmount());
-        assertTrue(result.getConvertedAmount().compareTo(convertedAmount) == 0);
+        assertEquals(0, result.getConvertedAmount().compareTo(convertedAmount));
         assertEquals(exchangeRate, result.getExchangeRate());
         
         verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
         verify(accountClient).credit(2L, convertedAmount);
         verify(auditClient).logAudit(any(AuditLogDto.class));
+    }
+
+    @Test
+    void createTransfer_sameSourceAndDestination_throwsException() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> transactionService.createTransfer(1L, 1L, TestDataFactory.AMOUNT_100));
+
+        assertEquals("Source and destination accounts must be different", ex.getMessage());
+        verifyNoInteractions(accountClient, currencyClient, transactionRepository, auditClient);
     }
 
     @Test

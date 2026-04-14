@@ -6,6 +6,7 @@ import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepository;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
+import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +46,11 @@ class ScheduledPaymentServiceTest {
         payment.setId(null);
         payment.setStatus(null); // Clear defaults
         payment.setNextExecutionDate(null);
+        AccountDto sourceAccount = TestDataFactory.createAccountDto(1L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
+        AccountDto destinationAccount = TestDataFactory.createAccountDto(2L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
 
+        when(accountClient.getAccount(payment.getSourceAccountId())).thenReturn(sourceAccount);
+        when(accountClient.getAccount(payment.getDestinationAccountId())).thenReturn(destinationAccount);
         when(scheduledPaymentRepository.save(any())).thenAnswer(i -> i.getArguments()[0]);
 
         ScheduledPayment result = scheduledPaymentService.createScheduledPayment(payment);
@@ -53,13 +58,19 @@ class ScheduledPaymentServiceTest {
         assertEquals(ScheduledPaymentStatus.ACTIVE, result.getStatus());
         assertNotNull(result.getCreatedAt());
         assertNotNull(result.getNextExecutionDate());
+        verify(accountClient).getAccount(payment.getSourceAccountId());
+        verify(accountClient).getAccount(payment.getDestinationAccountId());
     }
 
     @Test
     void createScheduledPayment_pastDate_correctedToToday() {
         ScheduledPayment payment = TestDataFactory.createScheduledPayment();
         payment.setNextExecutionDate(LocalDate.now().minusDays(5)); // Past date
+        AccountDto sourceAccount = TestDataFactory.createAccountDto(1L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
+        AccountDto destinationAccount = TestDataFactory.createAccountDto(2L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
 
+        when(accountClient.getAccount(payment.getSourceAccountId())).thenReturn(sourceAccount);
+        when(accountClient.getAccount(payment.getDestinationAccountId())).thenReturn(destinationAccount);
         when(scheduledPaymentRepository.save(any())).thenAnswer(i -> i.getArguments()[0]);
 
         ScheduledPayment result = scheduledPaymentService.createScheduledPayment(payment);

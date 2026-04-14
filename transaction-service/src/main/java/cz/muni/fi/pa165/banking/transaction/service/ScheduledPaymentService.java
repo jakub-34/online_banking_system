@@ -8,6 +8,8 @@ import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,8 @@ import java.util.List;
 
 @Service
 public class ScheduledPaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(ScheduledPaymentService.class);
 
     private final ScheduledPaymentRepository scheduledPaymentRepository;
     private final TransactionService transactionService;
@@ -36,6 +40,10 @@ public class ScheduledPaymentService {
     }
 
     public ScheduledPayment createScheduledPayment(ScheduledPayment payment) {
+        // Ensure both accounts exist before persisting scheduled payment.
+        accountClient.getAccount(payment.getSourceAccountId());
+        accountClient.getAccount(payment.getDestinationAccountId());
+
         payment.setStatus(ScheduledPaymentStatus.ACTIVE);
         payment.setCreatedAt(LocalDateTime.now());
         payment.setFailureCount(0);
@@ -57,7 +65,7 @@ public class ScheduledPaymentService {
             log.setDetails("Created scheduled payment " + saved.getId() + " to account " + saved.getDestinationAccountId());
             auditClient.logAudit(log);
         } catch (Exception e) {
-            System.err.println("Failed to send audit log: " + e.getMessage());
+            log.warn("Failed to send CREATE_SCHEDULED_PAYMENT audit log for sourceAccountId={}", saved.getSourceAccountId(), e);
         }
 
         return saved;
@@ -115,11 +123,11 @@ public class ScheduledPaymentService {
                             log.setDetails("Scheduled payment " + payment.getId() + " failed 3 times and was deactivated.");
                             auditClient.logAudit(log);
                         } catch (Exception ex) {
-                            System.err.println("Failed to send audit log: " + ex.getMessage());
+                            log.warn("Failed to send SCHEDULED_PAYMENT_FAILED audit log for scheduledPaymentId={}", payment.getId(), ex);
                         }
                     }
                     scheduledPaymentRepository.save(payment);
-                    System.err.println("Failed to execute scheduled payment " + payment.getId() + ": " + e.getMessage());
+                    log.warn("Failed to execute scheduled payment id={}", payment.getId(), e);
                 }
             }
         }
@@ -130,7 +138,6 @@ public class ScheduledPaymentService {
             case DAILY -> baseDate.plusDays(1);
             case WEEKLY -> baseDate.plusWeeks(1);
             case MONTHLY -> baseDate.plusMonths(1);
-            default -> throw new IllegalArgumentException("Unknown recurrence: " + recurrence);
         };
     }
 }
