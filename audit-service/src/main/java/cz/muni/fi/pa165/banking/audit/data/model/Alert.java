@@ -3,17 +3,36 @@ package cz.muni.fi.pa165.banking.audit.data.model;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertSeverity;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertStatus;
 
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+@Entity
+@Table(name = "alerts")
 public class Alert {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
+
+    @Column(nullable = false)
     private String ruleType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private AlertSeverity severity;
+
+    @Column(nullable = false)
     private Long accountId;
+
+    @Enumerated(EnumType.STRING) // PŘIDÁNO
+    @Column(nullable = false)
     private AlertStatus status;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt;
+
+    @Column(columnDefinition = "TEXT")
     private String description;
 
 	public Alert() {

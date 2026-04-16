@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
+import cz.muni.fi.pa165.banking.audit.util.AuditConstants;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertSeverity;
 import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
@@ -21,8 +22,13 @@ public class AlertEngineService {
     }
 
 	public void evaluate(AuditLog log) {
-        // Zajímají nás pouze logy, které se týkají bankovních účtů a transakcí
-        if (!"BANK_ACCOUNT".equalsIgnoreCase(log.getEntityType()) && !"TRANSACTION".equalsIgnoreCase(log.getEntityType())) {
+
+        if (log.getTimestamp() == null) {
+            log.setTimestamp(LocalDateTime.now());
+        }
+        // We are only interested in logs that relate to bank accounts and transactions
+        if (!AuditConstants.ENTITY_ACCOUNT.equalsIgnoreCase(log.getEntityType()) && 
+            !AuditConstants.ENTITY_TRANSACTION.equalsIgnoreCase(log.getEntityType())) {
             return;
         }
 
@@ -54,7 +60,7 @@ public class AlertEngineService {
                 .count();
 
         // If there are more than 3 actions in the last minute (including the current one), trigger an alert
-        if (recentActionsCount >= 3) {
+        if (recentActionsCount >= AuditConstants.HIGH_VELOCITY_ACTIVITY_THRESHOLD) {
             Alert alert = new Alert();
             alert.setAccountId(log.getEntityId());
             alert.setRuleType("HIGH_VELOCITY_ACTIVITY");

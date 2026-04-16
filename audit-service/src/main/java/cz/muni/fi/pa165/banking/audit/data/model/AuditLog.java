@@ -1,16 +1,33 @@
 package cz.muni.fi.pa165.banking.audit.data.model;
 
+import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+@Entity
+@Table(name = "audit_logs")
 public class AuditLog {
 	
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
+
+    @Column(nullable = false)
     private String entityType;
+
+    @Column(nullable = false)
     private Long entityId;
+
+    @Column(nullable = false)
     private String action;
+
+    @Column(name = "performed_by", nullable = false)
     private String performedBy;
+
+    @Column(nullable = false)
     private LocalDateTime timestamp;
+
+    @Column(columnDefinition = "TEXT")
     private String details;
 
 	public AuditLog() {

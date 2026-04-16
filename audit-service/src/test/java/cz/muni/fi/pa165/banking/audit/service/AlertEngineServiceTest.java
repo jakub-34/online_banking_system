@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.audit.data.enums.AlertSeverity;
 import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
+import cz.muni.fi.pa165.banking.audit.util.AuditConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -35,7 +36,7 @@ class AlertEngineServiceTest {
         // Arrange
         AuditLog log = new AuditLog();
         log.setEntityType("UNKNOWN_TYPE");
-        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 3, 0)); // I když je to v noci
+        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 3, 0)); // Even though it's night
 
         // Act
         alertEngineService.evaluate(log);
@@ -51,7 +52,7 @@ class AlertEngineServiceTest {
         AuditLog log = new AuditLog();
         log.setEntityType("TRANSACTION");
         log.setEntityId(100L);
-        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 2, 30)); // 02:30 ráno (podezřelé)
+        log.setTimestamp(LocalDateTime.of(2026, 3, 21, 2, 30)); // 02:30 morning (suspicious)
 
         when(auditLogRepositoryMock.findByEntityIdAndEntityType(100L, "TRANSACTION"))
                 .thenReturn(Collections.emptyList());
@@ -80,11 +81,11 @@ class AlertEngineServiceTest {
         AuditLog pastLog3 = new AuditLog(); pastLog3.setTimestamp(now.minusSeconds(30));
 
         AuditLog currentLog = new AuditLog();
-        currentLog.setEntityType("BANK_ACCOUNT");
+        currentLog.setEntityType(AuditConstants.ENTITY_ACCOUNT);
         currentLog.setEntityId(200L);
         currentLog.setTimestamp(now);
 
-        when(auditLogRepositoryMock.findByEntityIdAndEntityType(200L, "BANK_ACCOUNT"))
+        when(auditLogRepositoryMock.findByEntityIdAndEntityType(200L, AuditConstants.ENTITY_ACCOUNT))
                 .thenReturn(List.of(pastLog1, pastLog2, pastLog3));
 
         // Act
@@ -139,11 +140,11 @@ class AlertEngineServiceTest {
     @Test
     void evaluate_shouldNotTriggerNightTimeAlertDuringDayHours() {
         AuditLog log = new AuditLog();
-        log.setEntityType("BANK_ACCOUNT");
+        log.setEntityType(AuditConstants.ENTITY_ACCOUNT);
         log.setEntityId(10L);
         log.setTimestamp(LocalDateTime.of(2026, 3, 21, 12, 0)); // noon
 
-        when(auditLogRepositoryMock.findByEntityIdAndEntityType(10L, "BANK_ACCOUNT"))
+        when(auditLogRepositoryMock.findByEntityIdAndEntityType(10L, AuditConstants.ENTITY_ACCOUNT))
                 .thenReturn(Collections.emptyList());
 
         alertEngineService.evaluate(log);
@@ -154,11 +155,11 @@ class AlertEngineServiceTest {
     @Test
     void evaluate_shouldTriggerNightTimeAlertAtBoundaryHour0() {
         AuditLog log = new AuditLog();
-        log.setEntityType("BANK_ACCOUNT");
+        log.setEntityType(AuditConstants.ENTITY_ACCOUNT);
         log.setEntityId(11L);
         log.setTimestamp(LocalDateTime.of(2026, 3, 21, 0, 0)); // midnight
 
-        when(auditLogRepositoryMock.findByEntityIdAndEntityType(11L, "BANK_ACCOUNT"))
+        when(auditLogRepositoryMock.findByEntityIdAndEntityType(11L, AuditConstants.ENTITY_ACCOUNT))
                 .thenReturn(Collections.emptyList());
 
         alertEngineService.evaluate(log);
@@ -189,11 +190,11 @@ class AlertEngineServiceTest {
     @Test
     void evaluate_shouldNotTriggerNightTimeAlertAtHour5() {
         AuditLog log = new AuditLog();
-        log.setEntityType("BANK_ACCOUNT");
+        log.setEntityType(AuditConstants.ENTITY_ACCOUNT);
         log.setEntityId(13L);
         log.setTimestamp(LocalDateTime.of(2026, 3, 21, 5, 0)); // 05:00 - boundary, NOT in window
 
-        when(auditLogRepositoryMock.findByEntityIdAndEntityType(13L, "BANK_ACCOUNT"))
+        when(auditLogRepositoryMock.findByEntityIdAndEntityType(13L, AuditConstants.ENTITY_ACCOUNT))
                 .thenReturn(Collections.emptyList());
 
         alertEngineService.evaluate(log);
@@ -231,11 +232,11 @@ class AlertEngineServiceTest {
         AuditLog pastLog2 = new AuditLog(); pastLog2.setTimestamp(now.minusSeconds(20));
 
         AuditLog currentLog = new AuditLog();
-        currentLog.setEntityType("BANK_ACCOUNT");
+        currentLog.setEntityType(AuditConstants.ENTITY_ACCOUNT);
         currentLog.setEntityId(15L);
         currentLog.setTimestamp(now);
 
-        when(auditLogRepositoryMock.findByEntityIdAndEntityType(15L, "BANK_ACCOUNT"))
+        when(auditLogRepositoryMock.findByEntityIdAndEntityType(15L, AuditConstants.ENTITY_ACCOUNT))
                 .thenReturn(List.of(pastLog1, pastLog2));
 
         alertEngineService.evaluate(currentLog);

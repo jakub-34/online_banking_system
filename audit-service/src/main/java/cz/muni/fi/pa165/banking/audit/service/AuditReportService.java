@@ -3,6 +3,9 @@ package cz.muni.fi.pa165.banking.audit.service;
 import cz.muni.fi.pa165.banking.audit.api.AuditReportDto;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
+import cz.muni.fi.pa165.banking.audit.util.AuditConstants;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -16,6 +19,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class AuditReportService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditReportService.class);
 
     private final AuditLogRepository auditLogRepository;
     private final ObjectMapper objectMapper;
@@ -51,7 +56,7 @@ public class AuditReportService {
 
         // Count activities per account
         report.setMostActiveAccounts(filteredLogs.stream()
-                .filter(log -> "ACCOUNT".equals(log.getEntityType()))
+                .filter(logItem -> AuditConstants.ENTITY_ACCOUNT.equals(logItem.getEntityType())) // ZMĚNĚNO NA KONSTANTU
                 .collect(Collectors.groupingBy(AuditLog::getEntityId, Collectors.counting())));
 
         // 4. Calculate total transaction volumes from JSON details
@@ -60,7 +65,7 @@ public class AuditReportService {
         return report;
     }
 
-    private boolean filterByAccount(AuditLog log, Long accountId) {
+    private boolean filterByAccount(AuditLog auditLog, Long accountId) {
 
         // Global report
         if (accountId == null) {
@@ -68,14 +73,14 @@ public class AuditReportService {
         }
 
         // Direct account action
-        if ("ACCOUNT".equals(log.getEntityType())) {
-            return accountId.equals(log.getEntityId());
+        if (AuditConstants.ENTITY_ACCOUNT.equals(auditLog.getEntityType())) {
+            return accountId.equals(auditLog.getEntityId());
         }
 
         // Transaction action
-        if ("TRANSACTION".equals(log.getEntityType()) && log.getDetails() != null) {
+        if (AuditConstants.ENTITY_TRANSACTION.equals(auditLog.getEntityType()) && auditLog.getDetails() != null) {
             try {
-                JsonNode json = objectMapper.readTree(log.getDetails());
+                JsonNode json = objectMapper.readTree(auditLog.getDetails());
 
                 // Check if the account was either the sender or the receiver
                 boolean isSource = json.has("sourceAccountId") && json.get("sourceAccountId").asLong() == accountId;
@@ -83,6 +88,7 @@ public class AuditReportService {
 
                 return isSource || isDest;
             } catch (Exception e) {
+                log.warn("Failed to parse transaction details for log ID {}: {}", auditLog.getId(), e.getMessage());
                 return false;
             }
         }
@@ -93,12 +99,11 @@ public class AuditReportService {
     private Map<String, BigDecimal> calculateVolumes(List<AuditLog> logs) {
         Map<String, BigDecimal> volumes = new HashMap<>();
 
-        for (AuditLog log : logs) {
-            if ("TRANSACTION".equals(log.getEntityType()) && log.getDetails() != null) {
+        for (AuditLog auditLog : logs) {
+            if (AuditConstants.ENTITY_TRANSACTION.equals(auditLog.getEntityType()) && auditLog.getDetails() != null) {
                 try {
-
                     // Parse details as JSON tree
-                    JsonNode json = objectMapper.readTree(log.getDetails());
+                    JsonNode json = objectMapper.readTree(auditLog.getDetails());
 
                     if (json.has("amount") && json.has("currency")) {
                         BigDecimal amount = new BigDecimal(json.get("amount").asText());
@@ -108,7 +113,7 @@ public class AuditReportService {
                         volumes.merge(currency, amount, BigDecimal::add);
                     }
                 } catch (Exception e) {
-                    // Skip invalid JSON
+                    log.warn("Failed to calculate volume for log ID {}: {}", auditLog.getId(), e.getMessage());
                 }
             }
         }
