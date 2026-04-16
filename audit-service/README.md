@@ -8,11 +8,21 @@ It is responsible for centralizing audit logs and automatically detecting suspic
   * *High Velocity Rule:* Triggers a HIGH severity alert if more than 3 actions occur on the same entity within 1 minute.
   * *Night-time Activity Rule:* Triggers a LOW severity alert if an action occurs between 00:00 and 05:00.
 * **Statistical Reports:** Aggregates data to calculate transaction volumes, peak usage hours, and account activity.
+* **Asynchronous Processing:** Utilizes Apache ActiveMQ Artemis for resilient, non-blocking log ingestion.
+* **Data Persistence:** Backed by a relational database using Spring Data JPA (currently configured for H2 in-memory).
 
 ## API Integration
 
-To integrate your microservice with Audit Service, send a `POST` request to `/api/v1/audit-logs` for every significant business action. 
-*Note: The API consumes JSON in `snake_case` format.*
+Other microservices can integrate with the Audit Service in two ways: **Asynchronously** (Recommended) or **Synchronously**. 
+*Note: The API and Queue consume JSON in `snake_case` format.*
+
+### Option A: Asynchronous Messaging (Recommended)
+Send a JSON message to the ActiveMQ queue. This ensures that the caller microservice is not blocked and logs are not lost during temporary network outages.
+* **Broker:** `tcp://localhost:61616` (Development)
+* **Queue Name:** `audit.logs.queue`
+
+### Option B: Synchronous REST API
+Send a `POST` request to `/api/v1/audit-logs` for every significant business action.
 
 ### 1. Standard Logging (e.g., Account creation)
 For standard actions, the `details` field is a simple string.
@@ -56,7 +66,7 @@ The service exposes the following endpoints. The default context path is `/api/v
 ### Audit Logs (`/audit-logs`)
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/audit-logs` | Creates a new audit log. Used by other microservices to log significant actions. |
+| `POST` | `/audit-logs` | Creates a new audit log synchronously.
 | `GET`  | `/audit-logs` | Retrieves a basic list of all recorded audit logs in the system. |
 | `GET`  | `/audit-logs/{id}` | Retrieves detailed information about a specific audit log by its ID. |
 | `GET`  | `/audit-logs/entity/{entityType}/{entityId}` | Retrieves all audit logs related to a specific entity. |
@@ -65,7 +75,7 @@ The service exposes the following endpoints. The default context path is `/api/v
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET`  | `/alerts` | Retrieves a list of all system alerts. |
-| `GET`  | `/alerts/status/{status}` | Retrieves alerts filtered by their current status (`ACTIVE`, `RESOLVED`, etc.). |
+| `GET`  | `/alerts/status/{status}` | Retrieves alerts filtered by their current status (`OPEN`, `RESOLVED`, etc.). |
 | `PUT`  | `/alerts/{id}/resolve` | Marks a specific alert as `RESOLVED` after it has been reviewed by a bank employee. |
 
 ### Audit Reports (`/reports`)
