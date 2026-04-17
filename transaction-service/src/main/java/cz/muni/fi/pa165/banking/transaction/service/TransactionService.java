@@ -7,15 +7,16 @@ import cz.muni.fi.pa165.banking.transaction.data.repository.TransactionRepositor
 import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
-import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
+import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -34,35 +35,38 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final AccountClient accountClient;
     private final CurrencyClient currencyClient;
-    private final AuditClient auditClient;
+    private final AuditLogMessageProducer auditLogMessageProducer;
     private final ObjectMapper objectMapper;
 
     @Autowired
     public TransactionService(TransactionRepository transactionRepository,
                               AccountClient accountClient,
                               CurrencyClient currencyClient,
-                              AuditClient auditClient,
+                              AuditLogMessageProducer auditLogMessageProducer,
                               ObjectMapper objectMapper) {
         this.transactionRepository = transactionRepository;
         this.accountClient = accountClient;
         this.currencyClient = currencyClient;
-        this.auditClient = auditClient;
+        this.auditLogMessageProducer = auditLogMessageProducer;
         this.objectMapper = objectMapper;
     }
 
+    @Transactional(readOnly = true)
     public Transaction findById(Long id) {
         return transactionRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Transaction not found with id: " + id));
     }
 
+    @Transactional(readOnly = true)
     public List<Transaction> getTransactionsForAccount(Long accountId) {
-        List<Transaction> outgoing = transactionRepository.findBySourceAccountId(accountId);
-        List<Transaction> incoming = transactionRepository.findByDestinationAccountId(accountId);
+        List<Transaction> outgoing = transactionRepository.findBySourceAccountIdOrderByTimestampDesc(accountId);
+        List<Transaction> incoming = transactionRepository.findByDestinationAccountIdOrderByTimestampDesc(accountId);
         return Stream.concat(outgoing.stream(), incoming.stream())
                 .sorted(Comparator.comparing(Transaction::getTimestamp).reversed())
                 .collect(Collectors.toList());
     }
 
+    @Transactional
     public Transaction createDeposit(Long accountId, BigDecimal amount) {
         AccountDto account = accountClient.getAccount(accountId);
         
@@ -82,6 +86,7 @@ public class TransactionService {
         return saved;
     }
 
+    @Transactional
     public Transaction createWithdraw(Long accountId, BigDecimal amount) {
         AccountDto account = accountClient.getAccount(accountId);
 
@@ -101,6 +106,7 @@ public class TransactionService {
         return saved;
     }
 
+    @Transactional
     public Transaction createTransfer(Long sourceId, Long destId, BigDecimal amount) {
         if (sourceId.equals(destId)) {
             throw new IllegalArgumentException("Source and destination accounts must be different");
@@ -139,11 +145,11 @@ public class TransactionService {
 
     private void logTransaction(Transaction t) {
         try {
-            AuditLogDto log = new AuditLogDto();
-            log.setEntityType("TRANSACTION");
-            log.setEntityId(t.getId());
-            log.setAction(t.getType().name());
-            log.setPerformedBy("system");
+            AuditLogDto auditLog = new AuditLogDto();
+            auditLog.setEntityType("TRANSACTION");
+            auditLog.setEntityId(t.getId());
+            auditLog.setAction(t.getType().name());
+            auditLog.setPerformedBy("system");
 
             Map<String, Object> details = new HashMap<>();
             details.put("amount", t.getAmount());
@@ -151,12 +157,11 @@ public class TransactionService {
             details.put("sourceAccountId", t.getSourceAccountId());
             details.put("destinationAccountId", t.getDestinationAccountId());
 
-            log.setDetails(objectMapper.writeValueAsString(details));
-            auditClient.logAudit(log);
+            auditLog.setDetails(objectMapper.writeValueAsString(details));
+            auditLogMessageProducer.sendAuditLog(auditLog);
         } catch (JsonProcessingException e) {
-            log.warn("Failed to serialize audit log details for transactionId={}", t.getId(), e);
-        } catch (Exception e) {
-            log.warn("Failed to send audit log for transactionId={}", t.getId(), e);
+            log.error("Failed to serialize audit log details for transactionId={}", t.getId(), e);
+            throw new IllegalStateException("Could not serialize transaction audit details", e);
         }
     }
 }

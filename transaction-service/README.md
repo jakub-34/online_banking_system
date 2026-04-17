@@ -202,3 +202,26 @@ mvn test -pl transaction-service
 | `services.currency.url` | `http://localhost:8083...` | Currency Service location |
 | `app.scheduled-payments.cron` | `0 0 10 * * *` | Cron expression for payment job (default: daily 10 AM) |
 
+## Async Audit Integration (Artemis)
+
+`transaction-service` publishes audit events asynchronously to Artemis queue.
+
+- Destination queue property: `audit.queue.name`
+- Default queue value: `audit.logs.queue`
+- Broker properties: `spring.artemis.mode`, `spring.artemis.broker-url`, `spring.artemis.user`, `spring.artemis.password`
+- Producer implementation: `src/main/java/cz/muni/fi/pa165/banking/transaction/messaging/AuditLogMessageProducer.java`
+
+Message payload schema (JSON):
+
+```json
+{
+  "entity_type": "TRANSACTION",
+  "entity_id": 123,
+  "action": "TRANSFER",
+  "performed_by": "system",
+  "details": "{\"amount\":100.00,\"currency\":\"CZK\",\"sourceAccountId\":1,\"destinationAccountId\":2}"
+}
+```
+
+The producer uses transacted JMS template configuration in `src/main/java/cz/muni/fi/pa165/banking/transaction/config/JmsConfig.java`.
+

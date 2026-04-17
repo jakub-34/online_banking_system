@@ -6,13 +6,14 @@ import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepository;
 import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
-import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
+import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -26,19 +27,20 @@ public class ScheduledPaymentService {
     private final ScheduledPaymentRepository scheduledPaymentRepository;
     private final TransactionService transactionService;
     private final AccountClient accountClient;
-    private final AuditClient auditClient;
+    private final AuditLogMessageProducer auditLogMessageProducer;
 
     @Autowired
     public ScheduledPaymentService(ScheduledPaymentRepository scheduledPaymentRepository,
                                    TransactionService transactionService,
                                    AccountClient accountClient,
-                                   AuditClient auditClient) {
+                                   AuditLogMessageProducer auditLogMessageProducer) {
         this.scheduledPaymentRepository = scheduledPaymentRepository;
         this.transactionService = transactionService;
         this.accountClient = accountClient;
-        this.auditClient = auditClient;
+        this.auditLogMessageProducer = auditLogMessageProducer;
     }
 
+    @Transactional
     public ScheduledPayment createScheduledPayment(ScheduledPayment payment) {
         // Ensure both accounts exist before persisting scheduled payment.
         accountClient.getAccount(payment.getSourceAccountId());
@@ -56,79 +58,71 @@ public class ScheduledPaymentService {
 
         ScheduledPayment saved = scheduledPaymentRepository.save(payment);
 
-        try {
-            AuditLogDto log = new AuditLogDto();
-            log.setEntityType("ACCOUNT");
-            log.setEntityId(saved.getSourceAccountId());
-            log.setAction("CREATE_SCHEDULED_PAYMENT");
-            log.setPerformedBy("system");
-            log.setDetails("Created scheduled payment " + saved.getId() + " to account " + saved.getDestinationAccountId());
-            auditClient.logAudit(log);
-        } catch (Exception e) {
-            log.warn("Failed to send CREATE_SCHEDULED_PAYMENT audit log for sourceAccountId={}", saved.getSourceAccountId(), e);
-        }
+        AuditLogDto auditLog = new AuditLogDto();
+        auditLog.setEntityType("ACCOUNT");
+        auditLog.setEntityId(saved.getSourceAccountId());
+        auditLog.setAction("CREATE_SCHEDULED_PAYMENT");
+        auditLog.setPerformedBy("system");
+        auditLog.setDetails("Created scheduled payment " + saved.getId() + " to account " + saved.getDestinationAccountId());
+        auditLogMessageProducer.sendAuditLog(auditLog);
 
         return saved;
     }
 
+    @Transactional(readOnly = true)
     public ScheduledPayment findById(Long id) {
         return scheduledPaymentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Scheduled payment not found with id: " + id));
     }
 
+    @Transactional(readOnly = true)
     public List<ScheduledPayment> findByAccountId(Long accountId) {
-        return scheduledPaymentRepository.findBySourceAccountId(accountId);
+        return scheduledPaymentRepository.findBySourceAccountIdOrderByNextExecutionDateAsc(accountId);
     }
 
     /**
      * Executes scheduled payments that are due today or in the past.
      * This method represents a business functionality.
      */
+    @Transactional
     @Scheduled(cron = "${app.scheduled-payments.cron:0 0 10 * * *}") // Run daily at 10 AM by default
     public void executeDuePayments() {
         LocalDate today = LocalDate.now();
-        List<ScheduledPayment> payments = scheduledPaymentRepository.findAll();
+        List<ScheduledPayment> payments = scheduledPaymentRepository.findByStatusAndNextExecutionDateLessThanEqual(
+                ScheduledPaymentStatus.ACTIVE, today);
 
         for (ScheduledPayment payment : payments) {
-            if (payment.getStatus() == ScheduledPaymentStatus.ACTIVE &&
-                    (payment.getNextExecutionDate().isEqual(today) || payment.getNextExecutionDate().isBefore(today))) {
-
-                try {
-                    if (!accountClient.isActive(payment.getSourceAccountId())) {
-                        continue;
-                    }
-                    
-                    transactionService.createTransfer(
-                            payment.getSourceAccountId(),
-                            payment.getDestinationAccountId(),
-                            payment.getAmount()
-                    );
-
-                    payment.setLastExecutedAt(LocalDateTime.now());
-                    payment.setNextExecutionDate(calculateNextExecutionDate(today, payment.getRecurrence()));
-                    payment.setFailureCount(0);
-                    scheduledPaymentRepository.save(payment);
-
-                } catch (Exception e) {
-                    payment.setFailureCount(payment.getFailureCount() + 1);
-                    if (payment.getFailureCount() >= 3) {
-                        payment.setStatus(ScheduledPaymentStatus.FAILED);
-                        
-                        try {
-                            AuditLogDto log = new AuditLogDto();
-                            log.setEntityType("ACCOUNT");
-                            log.setEntityId(payment.getSourceAccountId());
-                            log.setAction("SCHEDULED_PAYMENT_FAILED");
-                            log.setPerformedBy("system");
-                            log.setDetails("Scheduled payment " + payment.getId() + " failed 3 times and was deactivated.");
-                            auditClient.logAudit(log);
-                        } catch (Exception ex) {
-                            log.warn("Failed to send SCHEDULED_PAYMENT_FAILED audit log for scheduledPaymentId={}", payment.getId(), ex);
-                        }
-                    }
-                    scheduledPaymentRepository.save(payment);
-                    log.warn("Failed to execute scheduled payment id={}", payment.getId(), e);
+            try {
+                if (!accountClient.isActive(payment.getSourceAccountId())) {
+                    continue;
                 }
+
+                transactionService.createTransfer(
+                        payment.getSourceAccountId(),
+                        payment.getDestinationAccountId(),
+                        payment.getAmount()
+                );
+
+                payment.setLastExecutedAt(LocalDateTime.now());
+                payment.setNextExecutionDate(calculateNextExecutionDate(today, payment.getRecurrence()));
+                payment.setFailureCount(0);
+                scheduledPaymentRepository.save(payment);
+
+            } catch (Exception e) {
+                payment.setFailureCount(payment.getFailureCount() + 1);
+                if (payment.getFailureCount() >= 3) {
+                    payment.setStatus(ScheduledPaymentStatus.FAILED);
+
+                    AuditLogDto auditLog = new AuditLogDto();
+                    auditLog.setEntityType("ACCOUNT");
+                    auditLog.setEntityId(payment.getSourceAccountId());
+                    auditLog.setAction("SCHEDULED_PAYMENT_FAILED");
+                    auditLog.setPerformedBy("system");
+                    auditLog.setDetails("Scheduled payment " + payment.getId() + " failed 3 times and was deactivated.");
+                    auditLogMessageProducer.sendAuditLog(auditLog);
+                }
+                scheduledPaymentRepository.save(payment);
+                log.warn("Failed to execute scheduled payment id={}", payment.getId(), e);
             }
         }
     }
