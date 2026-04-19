@@ -4,9 +4,11 @@ import cz.muni.fi.pa165.banking.account.api.BankAccountBasicViewDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountCreateDto;
 import cz.muni.fi.pa165.banking.account.api.BankAccountDetailedViewDto;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
+import cz.muni.fi.pa165.banking.account.data.model.Customer;
 import cz.muni.fi.pa165.banking.account.integration.AuditClient;
 import cz.muni.fi.pa165.banking.account.mappers.BankAccountMapper;
 import cz.muni.fi.pa165.banking.account.service.BankAccountService;
+import cz.muni.fi.pa165.banking.account.service.CustomerService;
 import cz.muni.fi.pa165.banking.account.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +27,9 @@ class BankAccountFacadeTest {
 
     @Mock
     private BankAccountService bankAccountService;
+
+    @Mock
+    private CustomerService customerService;
 
     @Mock
     private BankAccountMapper bankAccountMapper;
@@ -67,9 +72,11 @@ class BankAccountFacadeTest {
         createDto.setCustomerId(TestDataFactory.CUSTOMER_ID);
         createDto.setCurrencyCode("CZK");
 
+        Customer customer = TestDataFactory.customerEntity();
         BankAccount entity = TestDataFactory.bankAccountEntity();
         BankAccountDetailedViewDto expectedDto = TestDataFactory.bankAccountDetailedViewDto();
 
+        Mockito.when(customerService.findById(TestDataFactory.CUSTOMER_ID)).thenReturn(customer);
         Mockito.when(bankAccountMapper.mapToEntity(createDto)).thenReturn(entity);
         Mockito.when(bankAccountService.createAccount(entity)).thenReturn(entity);
         Mockito.when(bankAccountMapper.mapToDetailedDto(entity)).thenReturn(expectedDto);
@@ -77,6 +84,7 @@ class BankAccountFacadeTest {
         BankAccountDetailedViewDto result = bankAccountFacade.createAccount(createDto);
 
         assertThat(result).isEqualTo(expectedDto);
+        Mockito.verify(customerService).findById(TestDataFactory.CUSTOMER_ID);
     }
 
     @Test
