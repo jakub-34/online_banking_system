@@ -14,6 +14,7 @@ public interface BankAccountMapper {
 
     BankAccountBasicViewDto mapToBasicDto(BankAccount bankAccount);
 
+    @Mapping(source = "customer.id", target = "customerId")
     BankAccountDetailedViewDto mapToDetailedDto(BankAccount bankAccount);
 
     @Mapping(target = "id", ignore = true)
@@ -21,6 +22,7 @@ public interface BankAccountMapper {
     @Mapping(target = "balance", ignore = true)
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "customer", ignore = true)
     BankAccount mapToEntity(BankAccountCreateDto dto);
 
     List<BankAccountBasicViewDto> mapToBasicDtoList(List<BankAccount> bankAccounts);

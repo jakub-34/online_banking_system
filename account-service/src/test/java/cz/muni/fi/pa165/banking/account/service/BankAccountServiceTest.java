@@ -2,6 +2,7 @@ package cz.muni.fi.pa165.banking.account.service;
 
 import cz.muni.fi.pa165.banking.account.data.enums.AccountStatus;
 import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
+import cz.muni.fi.pa165.banking.account.data.model.Customer;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
 import cz.muni.fi.pa165.banking.account.exceptions.InsufficientFundsException;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
@@ -63,9 +64,12 @@ class BankAccountServiceTest {
 
     @Test
     void createAccount_validAccount_setsDefaultsAndSaves() {
+        Customer customer = new Customer();
+        customer.setId(TestDataFactory.CUSTOMER_ID);
+
         BankAccount account = new BankAccount();
         account.setCurrencyCode("CZK");
-        account.setCustomerId(TestDataFactory.CUSTOMER_ID);
+        account.setCustomer(customer);
 
         Mockito.when(bankAccountRepository.save(Mockito.any(BankAccount.class)))
                 .thenAnswer(invocation -> {
