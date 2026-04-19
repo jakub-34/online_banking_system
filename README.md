@@ -14,6 +14,8 @@ The system is built as a set of 4 independent Spring Boot microservices, each pa
 - **Mapping**: MapStruct 1.6.3
 - **Testing**: JUnit 5, Mockito, AssertJ, WireMock
 - **Database**: H2 (in-memory for development/testing)
+- **Messaging**: Apache ActiveMQ Artemis (JMS)
+- **Containerization**: Docker / Docker Compose
 - **API Documentation**: OpenAPI / Swagger
 
 ## Team Members
@@ -47,6 +49,16 @@ Run an individual service (from its module directory):
 ```bash
 mvn spring-boot:run
 ```
+
+### Docker
+
+Build and run with Docker Compose (starts Artemis broker + account-service):
+```bash
+mvn clean package -DskipTests
+docker-compose up --build
+```
+
+The Artemis web console is accessible at `http://localhost:8161` (credentials: `artemis`/`artemis`). To verify async messaging, make some REST requests and check **Queues** → `audit.logs.queue` in the console — you will see the produced audit messages.
 
 ## Microservices
 
@@ -98,14 +110,14 @@ Records all significant actions across the system for compliance and monitoring.
 
 ## Inter-Service Communication
 
-| From | To | Purpose |
-|------|----|---------|
-| Transaction Service | Account Service | Verify account status, check/update balances |
-| Transaction Service | Currency Service | Get exchange rates for cross-currency transfers |
-| Transaction Service | Audit Service | Log transaction events |
-| Account Service | Audit Service | Log account creation, status changes |
+| From | To | Method | Purpose |
+|------|----|--------|---------|
+| Transaction Service | Account Service | REST | Verify account status, check/update balances |
+| Transaction Service | Currency Service | REST | Get exchange rates for cross-currency transfers |
+| Transaction Service | Audit Service | REST | Log transaction events |
+| Account Service | Audit Service | **JMS (Artemis)** | Log account and customer events asynchronously |
 
-Communication between services uses synchronous REST calls via Spring's `RestClient`.
+Synchronous communication uses Spring's `RestClient`. Asynchronous communication uses JMS via Apache ActiveMQ Artemis — the account-service produces JSON messages to the `audit.logs.queue` queue, which the audit-service consumes with a `@JmsListener` and persists to the database. Both sides implement local transactions to preserve data consistency.
 
 ## Use Case Diagram
 
