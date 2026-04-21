@@ -17,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,17 +45,14 @@ class CustomerFacadeTest {
     void findById_customerFound_returnsDetailedDto() {
         Customer customer = TestDataFactory.customerEntity();
         CustomerDetailedViewDto expectedDto = TestDataFactory.customerDetailedViewDto();
-        List<BankAccount> accounts = List.of(TestDataFactory.bankAccountEntity());
 
         Mockito.when(customerService.findById(TestDataFactory.CUSTOMER_ID)).thenReturn(customer);
-        Mockito.when(bankAccountService.findByCustomerId(TestDataFactory.CUSTOMER_ID)).thenReturn(accounts);
         Mockito.when(customerMapper.mapToDetailedDto(customer)).thenReturn(expectedDto);
 
         CustomerDetailedViewDto result = customerFacade.findById(TestDataFactory.CUSTOMER_ID);
 
         assertThat(result).isEqualTo(expectedDto);
         Mockito.verify(customerService).findById(TestDataFactory.CUSTOMER_ID);
-        Mockito.verify(bankAccountService).findByCustomerId(TestDataFactory.CUSTOMER_ID);
     }
 
     @Test
@@ -94,13 +92,12 @@ class CustomerFacadeTest {
     void updateCustomer_validDto_returnsUpdatedDetailedDto() {
         CustomerCreateDto updateDto = TestDataFactory.customerCreateDto();
         Customer customerEntity = TestDataFactory.customerEntity();
+        customerEntity.setAccounts(new ArrayList<>(List.of(TestDataFactory.bankAccountEntity())));
         CustomerDetailedViewDto expectedDto = TestDataFactory.customerDetailedViewDto();
-        List<BankAccount> accounts = List.of(TestDataFactory.bankAccountEntity());
 
         Mockito.when(customerMapper.mapToEntity(updateDto)).thenReturn(customerEntity);
         Mockito.when(customerService.updateCustomer(TestDataFactory.CUSTOMER_ID, customerEntity))
                 .thenReturn(customerEntity);
-        Mockito.when(bankAccountService.findByCustomerId(TestDataFactory.CUSTOMER_ID)).thenReturn(accounts);
         Mockito.when(customerMapper.mapToDetailedDto(customerEntity)).thenReturn(expectedDto);
 
         CustomerDetailedViewDto result = customerFacade.updateCustomer(TestDataFactory.CUSTOMER_ID, updateDto);
@@ -110,8 +107,10 @@ class CustomerFacadeTest {
 
     @Test
     void deleteCustomer_customerExists_deletesSuccessfully() {
-        List<BankAccount> accounts = List.of(TestDataFactory.bankAccountEntity());
-        Mockito.when(bankAccountService.findByCustomerId(TestDataFactory.CUSTOMER_ID)).thenReturn(accounts);
+        Customer customer = TestDataFactory.customerEntity();
+        customer.setAccounts(new ArrayList<>(List.of(TestDataFactory.bankAccountEntity())));
+
+        Mockito.when(customerService.findById(TestDataFactory.CUSTOMER_ID)).thenReturn(customer);
         Mockito.doNothing().when(customerService).deleteCustomer(TestDataFactory.CUSTOMER_ID);
 
         customerFacade.deleteCustomer(TestDataFactory.CUSTOMER_ID);

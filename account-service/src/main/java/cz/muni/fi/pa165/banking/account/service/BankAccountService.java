@@ -5,8 +5,8 @@ import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
 import cz.muni.fi.pa165.banking.account.exceptions.InsufficientFundsException;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -17,20 +17,22 @@ public class BankAccountService {
 
     private final BankAccountRepository bankAccountRepository;
 
-    @Autowired
     public BankAccountService(BankAccountRepository bankAccountRepository) {
         this.bankAccountRepository = bankAccountRepository;
     }
 
+    @Transactional(readOnly = true)
     public BankAccount findById(Long id) {
         return bankAccountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Bank account not found with id: " + id));
     }
 
+    @Transactional(readOnly = true)
     public List<BankAccount> findByCustomerId(Long customerId) {
         return bankAccountRepository.findByCustomerId(customerId);
     }
 
+    @Transactional
     public BankAccount createAccount(BankAccount bankAccount) {
         bankAccount.setAccountNumber(generateAccountNumber());
         bankAccount.setStatus(AccountStatus.ACTIVE);
@@ -38,6 +40,7 @@ public class BankAccountService {
         return bankAccountRepository.save(bankAccount);
     }
 
+    @Transactional
     public BankAccount freezeAccount(Long id) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.ACTIVE) {
@@ -48,6 +51,7 @@ public class BankAccountService {
         return bankAccountRepository.save(account);
     }
 
+    @Transactional
     public BankAccount unfreezeAccount(Long id) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.FROZEN) {
@@ -58,6 +62,7 @@ public class BankAccountService {
         return bankAccountRepository.save(account);
     }
 
+    @Transactional
     public BankAccount closeAccount(Long id) {
         BankAccount account = findById(id);
         if (account.getStatus() == AccountStatus.CLOSED) {
@@ -71,6 +76,7 @@ public class BankAccountService {
         return bankAccountRepository.save(account);
     }
 
+    @Transactional
     public BankAccount creditAccount(Long id, BigDecimal amount) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.ACTIVE) {
@@ -81,6 +87,7 @@ public class BankAccountService {
         return bankAccountRepository.save(account);
     }
 
+    @Transactional
     public BankAccount debitAccount(Long id, BigDecimal amount) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.ACTIVE) {

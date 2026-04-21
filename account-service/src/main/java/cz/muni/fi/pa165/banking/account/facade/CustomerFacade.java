@@ -9,8 +9,8 @@ import cz.muni.fi.pa165.banking.account.integration.AuditClient;
 import cz.muni.fi.pa165.banking.account.mappers.CustomerMapper;
 import cz.muni.fi.pa165.banking.account.service.BankAccountService;
 import cz.muni.fi.pa165.banking.account.service.CustomerService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -22,7 +22,6 @@ public class CustomerFacade {
     private final CustomerMapper customerMapper;
     private final AuditClient auditClient;
 
-    @Autowired
     public CustomerFacade(CustomerService customerService,
                           BankAccountService bankAccountService,
                           CustomerMapper customerMapper,
@@ -33,12 +32,13 @@ public class CustomerFacade {
         this.auditClient = auditClient;
     }
 
+    @Transactional(readOnly = true)
     public CustomerDetailedViewDto findById(Long id) {
         Customer customer = customerService.findById(id);
-        customer.setAccounts(bankAccountService.findByCustomerId(id));
         return customerMapper.mapToDetailedDto(customer);
     }
 
+    @Transactional(readOnly = true)
     public List<CustomerBasicViewDto> findAll() {
         return customerMapper.mapToBasicDtoList(customerService.findAll());
     }
@@ -48,12 +48,13 @@ public class CustomerFacade {
      * Creates the customer, validates email uniqueness, and automatically
      * creates a default bank account in the customer's preferred currency.
      */
+    @Transactional
     public CustomerDetailedViewDto createCustomer(CustomerCreateDto dto) {
         Customer customer = customerMapper.mapToEntity(dto);
         Customer savedCustomer = customerService.createCustomer(customer);
 
         BankAccount defaultAccount = new BankAccount();
-        defaultAccount.setCustomerId(savedCustomer.getId());
+        defaultAccount.setCustomer(savedCustomer);
         defaultAccount.setCurrencyCode(
                 dto.getPreferredCurrency() != null ? dto.getPreferredCurrency() : "CZK");
         BankAccount savedAccount = bankAccountService.createAccount(defaultAccount);
@@ -61,31 +62,33 @@ public class CustomerFacade {
         auditClient.logAction("ACCOUNT", savedAccount.getId(), "CUSTOMER_CREATED", "account-service",
                 "customerId: " + savedCustomer.getId());
 
-        savedCustomer.setAccounts(List.of(savedAccount));
+        savedCustomer.getAccounts().add(savedAccount);
         return customerMapper.mapToDetailedDto(savedCustomer);
     }
 
+    @Transactional
     public CustomerDetailedViewDto updateCustomer(Long id, CustomerCreateDto dto) {
         Customer updatedData = customerMapper.mapToEntity(dto);
         Customer updated = customerService.updateCustomer(id, updatedData);
-        List<BankAccount> accounts = bankAccountService.findByCustomerId(id);
-        updated.setAccounts(accounts);
 
-        if (!accounts.isEmpty()) {
-            auditClient.logAction("ACCOUNT", accounts.get(0).getId(), "CUSTOMER_UPDATED", "account-service",
-                    "customerId: " + id);
+        if (!updated.getAccounts().isEmpty()) {
+            auditClient.logAction("ACCOUNT", updated.getAccounts().getFirst().getId(),
+                    "CUSTOMER_UPDATED", "account-service", "customerId: " + id);
         }
 
         return customerMapper.mapToDetailedDto(updated);
     }
 
+    @Transactional
     public void deleteCustomer(Long id) {
-        List<BankAccount> accounts = bankAccountService.findByCustomerId(id);
-        customerService.deleteCustomer(id);
+        Customer customer = customerService.findById(id);
+        List<BankAccount> accounts = customer.getAccounts();
 
         if (!accounts.isEmpty()) {
-            auditClient.logAction("ACCOUNT", accounts.get(0).getId(), "CUSTOMER_DELETED", "account-service",
-                    "customerId: " + id);
+            auditClient.logAction("ACCOUNT", accounts.getFirst().getId(), "CUSTOMER_DELETED",
+                    "account-service", "customerId: " + id);
         }
+
+        customerService.deleteCustomer(id);
     }
 }

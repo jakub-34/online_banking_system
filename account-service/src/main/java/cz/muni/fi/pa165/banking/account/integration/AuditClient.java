@@ -1,9 +1,12 @@
 package cz.muni.fi.pa165.banking.account.integration;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.MediaType;
+import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -11,16 +14,23 @@ import java.util.Map;
 @Component
 public class AuditClient {
 
-    private final RestClient restClient;
-    private final String auditServiceUrl;
+    private static final Logger log = LoggerFactory.getLogger(AuditClient.class);
 
-    public AuditClient(RestClient restClient,
-                       @Value("${services.audit.url:http://localhost:8084/api/v1}") String auditServiceUrl) {
-        this.restClient = restClient;
-        this.auditServiceUrl = auditServiceUrl;
+    private final JmsTemplate jmsTemplate;
+    private final ObjectMapper objectMapper;
+    private final String queueName;
+
+    public AuditClient(JmsTemplate jmsTemplate,
+                       ObjectMapper objectMapper,
+                       @Value("${audit.queue.name}") String queueName) {
+        this.jmsTemplate = jmsTemplate;
+        this.objectMapper = objectMapper;
+        this.queueName = queueName;
     }
 
-    public void logAction(String entityType, Long entityId, String action, String performedBy, String details) {
+    @Transactional
+    public void logAction(String entityType, Long entityId, String action,
+                          String performedBy, String details) {
         try {
             Map<String, Object> body = new HashMap<>();
             body.put("entity_type", entityType);
@@ -31,14 +41,11 @@ public class AuditClient {
                 body.put("details", details);
             }
 
-            restClient.post()
-                    .uri(auditServiceUrl + "/audit-logs")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(body)
-                    .retrieve()
-                    .toBodilessEntity();
+            String json = objectMapper.writeValueAsString(body);
+            jmsTemplate.convertAndSend(queueName, json);
+            log.info("Sent audit log message to queue '{}': {}", queueName, json);
         } catch (Exception e) {
-            // Audit failure must not break account operations
+            log.warn("Failed to send audit log message: {}", e.getMessage(), e);
         }
     }
 }

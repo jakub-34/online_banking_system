@@ -35,7 +35,7 @@ public class TestDataFactory {
         account.setBalance(BigDecimal.valueOf(1000));
         account.setStatus(AccountStatus.ACTIVE);
         account.setCreatedAt(LocalDateTime.of(2026, 1, 1, 0, 0));
-        account.setCustomerId(CUSTOMER_ID);
+        account.setCustomer(customerEntity());
         return account;
     }
 

@@ -1,20 +1,39 @@
 package cz.muni.fi.pa165.banking.account.data.model;
 
 import cz.muni.fi.pa165.banking.account.data.enums.AccountStatus;
+import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+@Entity
+@Table(name = "bank_accounts")
 public class BankAccount {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(unique = true, nullable = false)
     private String accountNumber;
+
+    @Column(nullable = false)
     private String currencyCode;
+
+    @Column(nullable = false)
     private BigDecimal balance;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private AccountStatus status;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt;
-    private Long customerId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id", nullable = false)
+    private Customer customer;
 
     public BankAccount() {
         this.balance = BigDecimal.ZERO;
@@ -70,12 +89,12 @@ public class BankAccount {
         this.createdAt = createdAt;
     }
 
-    public Long getCustomerId() {
-        return customerId;
+    public Customer getCustomer() {
+        return customer;
     }
 
-    public void setCustomerId(Long customerId) {
-        this.customerId = customerId;
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
     }
 
     @Override
@@ -83,12 +102,12 @@ public class BankAccount {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         BankAccount that = (BankAccount) o;
-        return Objects.equals(accountNumber, that.accountNumber);
+        return id != null && Objects.equals(id, that.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(accountNumber);
+        return Objects.hash(id);
     }
 
     @Override
