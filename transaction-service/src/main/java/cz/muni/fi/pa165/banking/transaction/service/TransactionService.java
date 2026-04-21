@@ -10,8 +10,7 @@ import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -159,7 +158,7 @@ public class TransactionService {
 
             auditLog.setDetails(objectMapper.writeValueAsString(details));
             auditLogMessageProducer.sendAuditLog(auditLog);
-        } catch (JsonProcessingException e) {
+        } catch (Exception e) {
             log.error("Failed to serialize audit log details for transactionId={}", t.getId(), e);
             throw new IllegalStateException("Could not serialize transaction audit details", e);
         }

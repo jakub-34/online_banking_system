@@ -20,7 +20,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
-class TransactionPersistenceIntegrationTest {
+class TransactionPersistenceIntegrationIT {
 
     @Autowired
     private TransactionRestController transactionRestController;

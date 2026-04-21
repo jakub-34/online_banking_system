@@ -9,7 +9,7 @@ import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

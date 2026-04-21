@@ -26,12 +26,12 @@ spring:
       session-transacted: true
 
 services:
-  account:
-    url: http://localhost:8081/api/v1
   currency:
     url: http://localhost:8083/api/v1
-  audit:
-    url: http://localhost:8084/api/v1
+
+account:
+  queue:
+    name: account.operations.queue
 
 app:
   scheduled-payments:

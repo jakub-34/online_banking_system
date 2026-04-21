@@ -1,7 +1,6 @@
 package cz.muni.fi.pa165.banking.transaction.messaging;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
@@ -26,7 +25,7 @@ public class AuditLogMessageProducer {
         try {
             String messageJson = objectMapper.writeValueAsString(auditLogDto);
             jmsTemplate.convertAndSend(queueName, messageJson);
-        } catch (JsonProcessingException e) {
+        } catch (Exception e) {
             throw new IllegalStateException("Failed to serialize audit log message", e);
         }
     }
