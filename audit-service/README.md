@@ -22,7 +22,7 @@ Send a JSON message to the ActiveMQ queue. This ensures that the caller microser
 * **Queue Name:** `audit.logs.queue`
 
 ### Option B: Synchronous REST API
-Send a `POST` request to `/api/v1/audit-logs` for every significant business action.
+Send a `POST` request to `/audit-logs` for every significant business action.
 
 ### 1. Standard Logging (e.g., Account creation)
 For standard actions, the `details` field is a simple string.
