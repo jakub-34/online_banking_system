@@ -82,3 +82,10 @@ The service exposes the following endpoints. The default context path is `/api/v
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET`  | `/reports/activity` | Generates a statistical report of transaction volumes and account activity. <br> *Optional query parameters:* `?days={int}&accountId={long}` |
+
+## Running with Docker
+This service is fully containerized and linked to the shared `docker-compose.yml` in the project's root directory, which also handles starting the asynchronous ActiveMQ Artemis broker.
+
+To run the service, navigate to the root directory of the entire project and execute the following command:
+`docker-compose up --build`
+The service will then be running on port `8084`.
