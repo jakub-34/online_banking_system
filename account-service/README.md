@@ -8,6 +8,7 @@ This service handles:
 - Customer registration, profile management, and deletion
 - Bank account creation, status management, and querying
 - Customer onboarding with automatic default account creation
+- JMS request-reply operations for the transaction-service (account lookup, credit, debit)
 - Account state transitions (freeze, unfreeze, close) with validation
 
 ## Build & Run
@@ -59,7 +60,7 @@ REST Controller  -->  Facade  -->  Service  -->  Repository
 | Model | `data/model/` | JPA entities (`Customer`, `BankAccount`) |
 | DTOs | `api/` | Data transfer objects for REST layer |
 | Mappers | `mappers/` | MapStruct interfaces for entity-DTO conversion |
-| Integration | `integration/` | JMS producer for asynchronous audit logging |
+| Integration | `integration/` | JMS producer for audit logging, JMS request-reply listener for account operations |
 
 ## Package Structure
 
@@ -90,7 +91,12 @@ cz.muni.fi.pa165.banking.account
 │   ├── CustomerFacade                -- onboarding logic, entity-DTO mapping, audit logging
 │   └── BankAccountFacade             -- account lifecycle operations, audit logging
 ├── integration/
-│   └── AuditClient                   -- JMS producer for async audit logging via Artemis
+��   ├── AuditClient                   -- JMS producer for async audit logging via Artemis
+│   ├── AccountOperationsListener     -- JMS request-reply listener for account operations
+│   └── dto/
+│       ├── AccountOperationType      -- enum: GET_ACCOUNT, CREDIT, DEBIT
+│       ├── AccountOperationRequest   -- inbound message DTO
+│       └── AccountOperationResponse  -- outbound message DTO
 ├── mappers/
 │   ├── CustomerMapper                -- MapStruct, componentModel = "spring"
 │   └── BankAccountMapper
@@ -149,6 +155,33 @@ All errors return an `ApiError` body:
 | `404` | Entity not found |
 | `500` | Unexpected server error |
 
+## JMS Account Operations
+
+The service exposes a JMS request-reply listener on `account.operations.queue` for the transaction-service. The `AccountOperationsListener` receives JSON requests, delegates to `BankAccountService`, and returns JSON responses. Business errors (not found, insufficient funds, invalid status) are returned as error responses — they do not trigger message redelivery.
+
+**Supported operations:**
+
+| Operation | Description | Required Fields |
+|-----------|-------------|-----------------|
+| `GET_ACCOUNT` | Return account details | `account_id` |
+| `CREDIT` | Credit amount to account | `account_id`, `amount` |
+| `DEBIT` | Debit amount from account (validates funds and status) | `account_id`, `amount` |
+
+**Request format:**
+```json
+{"operation": "DEBIT", "account_id": 1, "amount": 100.00}
+```
+
+**Success response:**
+```json
+{"success": true, "account_id": 1, "status": "ACTIVE", "currency_code": "CZK", "balance": 900.00, "error_message": null}
+```
+
+**Error response:**
+```json
+{"success": false, "account_id": null, "status": null, "currency_code": null, "balance": null, "error_message": "Insufficient funds. Available: 50, requested: 100"}
+```
+
 ## Audit Logging
 
 All significant operations are logged asynchronously to the **audit-service** via JMS (Apache ActiveMQ Artemis). The `AuditClient` produces JSON messages to the `audit.logs.queue` queue, which the audit-service consumes and persists. Audit failures are logged with `log.warn()` and never break account operations. Both producer and consumer sides implement local transactions (`@Transactional`) to preserve data consistency.
@@ -197,7 +230,7 @@ ACTIVE ---------> FROZEN ------------> ACTIVE
 
 ## Tests
 
-90 tests across all layers, all passing (81 unit + 9 integration).
+99 tests across all layers, all passing (90 unit + 9 integration).
 
 | Layer | Test Class | Tests | Approach |
 |-------|-----------|-------|----------|
@@ -210,6 +243,7 @@ ACTIVE ---------> FROZEN ------------> ACTIVE
 | Controller | `CustomerRestControllerTest` | 5 | `@ExtendWith(MockitoExtension)`, mocked facade |
 | Controller | `BankAccountRestControllerTest` | 8 | `@ExtendWith(MockitoExtension)`, mocked facade |
 | Controller | `CustomerRestControllerWebMvcTest` | 5 | `@WebMvcTest` + `MockMvc`, full HTTP layer |
+| Integration (JMS) | `AccountOperationsListenerTest` | 9 | `@ExtendWith(MockitoExtension)`, real ObjectMapper + mocked service |
 | Integration | `CustomerIntegrationIT` | 4 | `@SpringBootTest` + `MockMvc`, full end-to-end |
 | Integration | `BankAccountIntegrationIT` | 5 | `@SpringBootTest` + `MockMvc`, full end-to-end |
 
@@ -246,3 +280,4 @@ Custom repository methods:
 | `spring.jpa.hibernate.ddl-auto` | `update` | Auto-create/update schema |
 | `spring.artemis.broker-url` | `tcp://localhost:61616` | ActiveMQ Artemis broker |
 | `audit.queue.name` | `audit.logs.queue` | JMS queue for audit messages |
+| `account.operations.queue.name` | `account.operations.queue` | JMS queue for account operations (request-reply) |
