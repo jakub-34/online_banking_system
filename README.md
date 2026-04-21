@@ -52,11 +52,16 @@ mvn spring-boot:run
 
 ### Docker
 
-Build and run with Docker Compose (starts Artemis broker + account-service):
+Build and run with Docker Compose:
 ```bash
 mvn clean package -DskipTests
 docker-compose up --build
 ```
+
+The compose setup currently starts:
+- `artemis`
+- `account-service`
+- `currency-service`
 
 The Artemis web console is accessible at `http://localhost:8161` (credentials: `artemis`/`artemis`). To verify async messaging, make some REST requests and check **Queues** → `audit.logs.queue` in the console — you will see the produced audit messages.
 
@@ -96,6 +101,7 @@ Maintains supported currencies and their exchange rates. Provides conversion cal
 - `convert` endpoint computes the converted amount using `BigDecimal` arithmetic with `HALF_UP` rounding to 2 decimal places; same-currency conversions (case-insensitive) short-circuit without hitting the repository
 - Currency creation enforces ISO code uniqueness — duplicate code throws `IllegalArgumentException`
 - Exchange rate saves auto-stamp `fetchedAt` with the current timestamp
+- Supported currencies and exchange rates are persisted in H2 via Spring Data JPA, with repository and integration test coverage for the REST-to-database flow
 
 ### Audit Service
 
