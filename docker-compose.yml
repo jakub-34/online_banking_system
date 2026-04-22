@@ -22,3 +22,11 @@ services:
       SPRING_ARTEMIS_PASSWORD: artemis
     depends_on:
       - artemis
+
+  currency-service:
+    build:
+      context: ./currency-service
+      dockerfile: Dockerfile
+    container_name: currency-service
+    ports:
+      - "8083:8083"

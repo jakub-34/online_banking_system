@@ -3,6 +3,7 @@ package cz.muni.fi.pa165.banking.currency.facade;
 import cz.muni.fi.pa165.banking.currency.api.CurrencyCreateDto;
 import cz.muni.fi.pa165.banking.currency.api.CurrencyDto;
 import cz.muni.fi.pa165.banking.currency.data.model.Currency;
+import cz.muni.fi.pa165.banking.currency.integration.AuditClient;
 import cz.muni.fi.pa165.banking.currency.mappers.CurrencyMapper;
 import cz.muni.fi.pa165.banking.currency.service.CurrencyService;
 import cz.muni.fi.pa165.banking.currency.util.TestDataFactory;
@@ -26,6 +27,9 @@ class CurrencyFacadeTest {
 
     @Mock
     private CurrencyMapper currencyMapper;
+
+    @Mock
+    private AuditClient auditClient;
 
     @InjectMocks
     private CurrencyFacade currencyFacade;
@@ -63,6 +67,7 @@ class CurrencyFacadeTest {
 
         assertThat(result).isNotNull();
         assertThat(result.getCode()).isEqualTo("CZK");
+        verifyNoInteractions(auditClient);
     }
 
     @Test
@@ -74,6 +79,7 @@ class CurrencyFacadeTest {
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getCode()).isEqualTo("CZK");
+        verifyNoInteractions(auditClient);
     }
 
     @Test
@@ -88,11 +94,26 @@ class CurrencyFacadeTest {
         assertThat(result.getCode()).isEqualTo("CZK");
         verify(currencyMapper).mapToEntity(currencyCreateDto);
         verify(currencyService).create(currency);
+        verify(auditClient).logAction(
+                "CURRENCY",
+                currency.getId(),
+                "CURRENCY_CREATED",
+                "currency-service",
+                "code: CZK, name: Czech Koruna");
     }
 
     @Test
-    void deleteById_CallsService() {
+    void deleteById_CallsServiceAndPublishesAuditEvent() {
+        when(currencyService.findById(1L)).thenReturn(currency);
+
         currencyFacade.deleteById(1L);
+
         verify(currencyService, times(1)).deleteById(1L);
+        verify(auditClient).logAction(
+                "CURRENCY",
+                currency.getId(),
+                "CURRENCY_DELETED",
+                "currency-service",
+                "code: CZK, name: Czech Koruna");
     }
 }

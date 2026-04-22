@@ -6,3 +6,22 @@ server:
 spring:
   jackson:
     property-naming-strategy: SNAKE_CASE
+  datasource:
+    url: jdbc:h2:mem:currencydb;DB_CLOSE_DELAY=-1
+    driverClassName: org.h2.Driver
+    username: sa
+    password: password
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  artemis:
+    mode: native
+    broker-url: tcp://localhost:61616
+    user: artemis
+    password: artemis
+
+audit:
+  queue:
+    name: audit.logs.queue

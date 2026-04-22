@@ -1,12 +1,24 @@
 package cz.muni.fi.pa165.banking.currency.data.model;
 
+import jakarta.persistence.*;
+
 import java.util.Objects;
 
+@Entity
+@Table(name = "currencies")
 public class Currency {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(unique = true, nullable = false)
     private String code;
+
+    @Column(nullable = false)
     private String name;
+
+    @Column(nullable = false)
     private String symbol;
 
     public Currency() {
@@ -55,12 +67,12 @@ public class Currency {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         Currency currency = (Currency) o;
-        return Objects.equals(code, currency.code);
+        return id != null && Objects.equals(id, currency.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(code);
+        return Objects.hash(id);
     }
 
     @Override
