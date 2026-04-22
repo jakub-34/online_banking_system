@@ -31,6 +31,26 @@ services:
     ports:
       - "8083:8083"
 
+  transaction-service:
+    build:
+      context: ./transaction-service
+      dockerfile: Dockerfile
+    container_name: transaction-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_ARTEMIS_USER: artemis
+      SPRING_ARTEMIS_PASSWORD: artemis
+      SERVICES_CURRENCY_URL: http://currency-service:8083/api/v1
+      ACCOUNT_QUEUE_NAME: account.operations.queue
+      AUDIT_QUEUE_NAME: audit.logs.queue
+    depends_on:
+      - artemis
+      - account-service
+      - currency-service
+      - audit-service
+
   audit-service:
     build:
       context: ./audit-service

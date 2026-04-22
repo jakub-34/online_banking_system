@@ -1,6 +1,7 @@
 package cz.muni.fi.pa165.banking.transaction.integration;
 
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
+import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountOperationResponseDto;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
@@ -32,27 +33,48 @@ public class JmsAccountClient implements AccountClient {
     @Override
     public AccountDto getAccount(Long id) {
         String response = sendAndReceive("GET_ACCOUNT", id, null);
+        AccountOperationResponseDto accountResponse = readResponse(response);
+        ensureSuccessfulResponse("GET_ACCOUNT", accountResponse);
+
+        AccountDto accountDto = new AccountDto();
+        accountDto.setId(accountResponse.getAccountId());
+        accountDto.setCurrencyCode(accountResponse.getCurrencyCode());
+        accountDto.setStatus(accountResponse.getStatus());
+        accountDto.setBalance(accountResponse.getBalance());
+        return accountDto;
+    }
+
+    @Override
+    public void credit(Long id, BigDecimal amount) {
+        ensureSuccessfulResponse("CREDIT", readResponse(sendAndReceive("CREDIT", id, amount)));
+    }
+
+    @Override
+    public void debit(Long id, BigDecimal amount) {
+        ensureSuccessfulResponse("DEBIT", readResponse(sendAndReceive("DEBIT", id, amount)));
+    }
+
+    private AccountOperationResponseDto readResponse(String response) {
         try {
-            return objectMapper.readValue(response, AccountDto.class);
+            return objectMapper.readValue(response, AccountOperationResponseDto.class);
         } catch (Exception e) {
             throw new IllegalStateException("Could not deserialize account-service response", e);
         }
     }
 
-    @Override
-    public void credit(Long id, BigDecimal amount) {
-        sendAndReceive("CREDIT", id, amount);
-    }
-
-    @Override
-    public void debit(Long id, BigDecimal amount) {
-        sendAndReceive("DEBIT", id, amount);
+    private void ensureSuccessfulResponse(String operation, AccountOperationResponseDto response) {
+        if (response == null || !response.isSuccess()) {
+            String errorMessage = response != null && response.getErrorMessage() != null
+                    ? response.getErrorMessage()
+                    : "Unknown account-service error";
+            throw new IllegalStateException("Account JMS operation failed (" + operation + "): " + errorMessage);
+        }
     }
 
     private String sendAndReceive(String operation, Long accountId, BigDecimal amount) {
         Map<String, Object> request = new HashMap<>();
         request.put("operation", operation);
-        request.put("accountId", accountId);
+        request.put("account_id", accountId);
         if (amount != null) {
             request.put("amount", amount);
         }

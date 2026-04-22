@@ -18,26 +18,30 @@ spring:
     show-sql: true
   artemis:
     mode: native
-    broker-url: tcp://localhost:61616
-    user: artemis
-    password: artemis
+    broker-url: ${SPRING_ARTEMIS_BROKER_URL:tcp://localhost:61616}
+    user: ${SPRING_ARTEMIS_USER:artemis}
+    password: ${SPRING_ARTEMIS_PASSWORD:artemis}
   jms:
     template:
       session-transacted: true
 
 services:
   currency:
-    url: http://localhost:8083/api/v1
+    url: ${SERVICES_CURRENCY_URL:http://localhost:8083/api/v1}
 
 account:
   queue:
-    name: account.operations.queue
+    name: ${ACCOUNT_QUEUE_NAME:account.operations.queue}
 
 app:
+  jms:
+    request-timeout-ms: ${APP_JMS_REQUEST_TIMEOUT_MS:5000}
+    delivery-persistent: ${APP_JMS_DELIVERY_PERSISTENT:true}
+
   scheduled-payments:
     cron: "0 0 10 * * *" # Run daily at 10 AM
 
 audit:
   queue:
-    name: audit.logs.queue
+    name: ${AUDIT_QUEUE_NAME:audit.logs.queue}
 
