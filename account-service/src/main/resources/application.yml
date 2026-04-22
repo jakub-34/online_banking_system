@@ -25,3 +25,8 @@ spring:
 audit:
   queue:
     name: audit.logs.queue
+
+account:
+  operations:
+    queue:
+      name: account.operations.queue
