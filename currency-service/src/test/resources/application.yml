@@ -9,5 +9,13 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: true
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.artemis.autoconfigure.ArtemisAutoConfiguration
+      - org.springframework.boot.jms.autoconfigure.JmsAutoConfiguration
   jackson:
     property-naming-strategy: SNAKE_CASE
+
+audit:
+  queue:
+    name: audit.logs.queue
