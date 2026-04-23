@@ -15,6 +15,7 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class CurrencyServiceTest {
@@ -46,10 +47,21 @@ class CurrencyServiceTest {
     }
 
     @Test
+    void findByCode_normalizesInputAndReturnsCurrency() {
+        Currency currency = new Currency("USD", "US Dollar", "$");
+        currency.setId(1L);
+        Mockito.when(currencyRepository.findByCodeIgnoreCase("USD")).thenReturn(Optional.of(currency));
+
+        Currency result = currencyService.findByCode("usd");
+
+        assertThat(result).isEqualTo(currency);
+    }
+
+    @Test
     void findAll_returnsAllCurrencies() {
         List<Currency> currencies = List.of(
                 new Currency("USD", "US Dollar", "$"),
-                new Currency("EUR", "Euro", "€")
+                new Currency("EUR", "Euro", "EUR")
         );
         Mockito.when(currencyRepository.findAll()).thenReturn(currencies);
 
@@ -59,9 +71,9 @@ class CurrencyServiceTest {
     }
 
     @Test
-    void create_newCurrency_savesCurrency() {
-        Currency currency = new Currency("CZK", "Czech Koruna", "Kč");
-        Mockito.when(currencyRepository.findByCode("CZK")).thenReturn(Optional.empty());
+    void create_newCurrency_normalizesAndSavesCurrency() {
+        Currency currency = new Currency("czk", "Czech Koruna", "CZK");
+        Mockito.when(currencyRepository.findByCodeIgnoreCase("CZK")).thenReturn(Optional.empty());
         Mockito.when(currencyRepository.save(currency)).thenAnswer(inv -> {
             Currency saved = inv.getArgument(0);
             saved.setId(1L);
@@ -72,15 +84,16 @@ class CurrencyServiceTest {
 
         assertThat(result.getId()).isEqualTo(1L);
         assertThat(result.getCode()).isEqualTo("CZK");
+        verify(currencyRepository).findByCodeIgnoreCase("CZK");
     }
 
     @Test
     void create_duplicateCode_throwsIllegalArgumentException() {
         Currency existing = new Currency("USD", "US Dollar", "$");
         existing.setId(1L);
-        Mockito.when(currencyRepository.findByCode("USD")).thenReturn(Optional.of(existing));
+        Mockito.when(currencyRepository.findByCodeIgnoreCase("USD")).thenReturn(Optional.of(existing));
 
-        Currency duplicate = new Currency("USD", "United States Dollar", "$");
+        Currency duplicate = new Currency("usd", "United States Dollar", "$");
 
         assertThatThrownBy(() -> currencyService.create(duplicate))
                 .isInstanceOf(IllegalArgumentException.class)
