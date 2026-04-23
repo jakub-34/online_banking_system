@@ -1,7 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
 import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
-import cz.muni.fi.pa165.banking.audit.util.AuditConstants;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertSeverity;
 import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
