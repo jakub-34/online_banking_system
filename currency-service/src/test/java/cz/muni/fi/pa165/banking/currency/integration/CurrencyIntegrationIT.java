@@ -10,6 +10,8 @@ import org.springframework.jms.core.JmsTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -148,7 +150,7 @@ class CurrencyIntegrationIT {
     }
 
     private String uniqueCode(String prefix) {
-        long value = System.nanoTime() % 100;
-        return "%s%02d".formatted(prefix, value);
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 2).toUpperCase();
+        return prefix + suffix;
     }
 }
