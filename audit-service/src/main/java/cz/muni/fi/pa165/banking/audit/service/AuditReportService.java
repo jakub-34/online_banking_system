@@ -1,7 +1,7 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
 import cz.muni.fi.pa165.banking.audit.api.AuditReportDto;
-import cz.muni.fi.pa165.banking.audit.data.enums.EntityType; // PŘIDANÝ IMPORT
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import org.slf4j.Logger;

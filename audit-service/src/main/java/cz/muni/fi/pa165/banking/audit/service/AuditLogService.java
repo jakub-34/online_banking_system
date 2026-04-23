@@ -44,7 +44,14 @@ public class AuditLogService {
     }
 
     public List<AuditLog> findLogsByEntity(Long entityId, String entityType) {
-        EntityType typeEnum = EntityType.valueOf(entityType.toUpperCase());
-        return auditLogRepository.findByEntityIdAndEntityType(entityId, typeEnum);
+        try {
+            EntityType typeEnum = EntityType.valueOf(entityType.toUpperCase());
+            return auditLogRepository.findByEntityIdAndEntityType(entityId, typeEnum);
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid entity type requested: {}", entityType);
+    
+            throw new IllegalArgumentException("Invalid entity type: " + entityType + 
+                    ". Supported types are: " + java.util.Arrays.toString(EntityType.values()));
+        }
     }
 }
