@@ -10,8 +10,11 @@ import org.springframework.jms.core.JmsTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.UUID;
+
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -150,6 +153,34 @@ class ExchangeRateIntegrationIT {
         verify(jmsTemplate, times(4)).convertAndSend(eq("audit.logs.queue"), anyString());
     }
 
+    @Test
+    void createExchangeRate_whenAuditFails_rollsBackPersistedExchangeRate() throws Exception {
+        String fromCode = uniqueCode("T");
+        String toCode = uniqueCode("U");
+        createCurrency(fromCode);
+        createCurrency(toCode);
+        doThrow(new RuntimeException("broker unavailable"))
+                .when(jmsTemplate)
+                .convertAndSend(eq("audit.logs.queue"), anyString());
+
+        mockMvc.perform(post("/exchange-rates")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "from_currency_code": "%s",
+                                    "to_currency_code": "%s",
+                                    "rate": 1.75
+                                }
+                                """.formatted(fromCode, toCode)))
+                .andExpect(status().is5xxServerError());
+
+        mockMvc.perform(get("/exchange-rates")
+                        .param("from", fromCode)
+                        .param("to", toCode)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
+    }
+
     private void createCurrency(String code) throws Exception {
         mockMvc.perform(post("/currencies")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -164,7 +195,7 @@ class ExchangeRateIntegrationIT {
     }
 
     private String uniqueCode(String prefix) {
-        long value = System.nanoTime() % 100;
-        return "%s%02d".formatted(prefix, value);
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 2).toUpperCase();
+        return prefix + suffix;
     }
 }

@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -126,5 +127,24 @@ class ExchangeRateFacadeTest {
                 "EXCHANGE_RATE_DELETED",
                 "currency-service",
                 "pair: CZK -> EUR, rate: 0.04");
+    }
+
+    @Test
+    void save_WhenAuditFails_PropagatesException() {
+        when(exchangeRateMapper.mapToEntity(rateCreateDto)).thenReturn(rate);
+        when(exchangeRateService.save(rate)).thenReturn(rate);
+        doThrow(new RuntimeException("broker unavailable")).when(auditClient).logAction(
+                "CURRENCY",
+                rate.getId(),
+                "EXCHANGE_RATE_CREATED",
+                "currency-service",
+                "pair: CZK -> EUR, rate: 0.04");
+
+        assertThatThrownBy(() -> exchangeRateFacade.save(rateCreateDto))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("broker unavailable");
+
+        verify(exchangeRateMapper).mapToEntity(rateCreateDto);
+        verify(exchangeRateService).save(rate);
     }
 }

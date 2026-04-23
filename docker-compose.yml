@@ -30,6 +30,12 @@ services:
     container_name: currency-service
     ports:
       - "8083:8083"
+    environment:
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_ARTEMIS_USER: artemis
+      SPRING_ARTEMIS_PASSWORD: artemis
+    depends_on:
+      - artemis
 
   transaction-service:
     build:
@@ -58,9 +64,3 @@ services:
     container_name: audit-service
     ports:
       - "8084:8084"
-    environment:
-      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
-      SPRING_ARTEMIS_USER: artemis
-      SPRING_ARTEMIS_PASSWORD: artemis
-    depends_on:
-      - artemis

@@ -25,3 +25,8 @@ spring:
 audit:
   queue:
     name: audit.logs.queue
+
+currency:
+  queue:
+    operations: currency.operations.queue
+    responses: currency.responses.queue
