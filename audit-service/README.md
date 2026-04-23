@@ -15,6 +15,7 @@ It is responsible for centralizing audit logs and automatically detecting suspic
 
 Other microservices can integrate with the Audit Service in two ways: **Asynchronously** (Recommended) or **Synchronously**. 
 *Note: The API and Queue consume JSON in `snake_case` format.*
+*Note: Supported entity_type values are defined by the internal Enum*
 
 ### Option A: Asynchronous Messaging (Recommended)
 Send a JSON message to the ActiveMQ queue. This ensures that the caller microservice is not blocked and logs are not lost during temporary network outages.
