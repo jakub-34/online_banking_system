@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -120,6 +121,30 @@ class CurrencyIntegrationIT {
                 .andExpect(status().isNotFound());
 
         verify(jmsTemplate, times(2)).convertAndSend(eq("audit.logs.queue"), anyString());
+    }
+
+    @Test
+    void createCurrency_whenAuditFails_rollsBackPersistedCurrency() throws Exception {
+        String code = uniqueCode("F");
+        String body = """
+                {
+                    "code": "%s",
+                    "name": "Currency %s",
+                    "symbol": "%s"
+                }
+                """.formatted(code, code, code);
+        doThrow(new RuntimeException("broker unavailable"))
+                .when(jmsTemplate)
+                .convertAndSend(eq("audit.logs.queue"), anyString());
+
+        mockMvc.perform(post("/currencies")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().is5xxServerError());
+
+        mockMvc.perform(get("/currencies/code/{code}", code)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
     }
 
     private String uniqueCode(String prefix) {

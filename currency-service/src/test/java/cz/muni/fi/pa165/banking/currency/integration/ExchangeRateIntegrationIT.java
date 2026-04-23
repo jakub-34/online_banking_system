@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -148,6 +149,34 @@ class ExchangeRateIntegrationIT {
                 .andExpect(status().isNotFound());
 
         verify(jmsTemplate, times(4)).convertAndSend(eq("audit.logs.queue"), anyString());
+    }
+
+    @Test
+    void createExchangeRate_whenAuditFails_rollsBackPersistedExchangeRate() throws Exception {
+        String fromCode = uniqueCode("T");
+        String toCode = uniqueCode("U");
+        createCurrency(fromCode);
+        createCurrency(toCode);
+        doThrow(new RuntimeException("broker unavailable"))
+                .when(jmsTemplate)
+                .convertAndSend(eq("audit.logs.queue"), anyString());
+
+        mockMvc.perform(post("/exchange-rates")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                    "from_currency_code": "%s",
+                                    "to_currency_code": "%s",
+                                    "rate": 1.75
+                                }
+                                """.formatted(fromCode, toCode)))
+                .andExpect(status().is5xxServerError());
+
+        mockMvc.perform(get("/exchange-rates")
+                        .param("from", fromCode)
+                        .param("to", toCode)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNotFound());
     }
 
     private void createCurrency(String code) throws Exception {

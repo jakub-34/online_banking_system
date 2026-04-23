@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -115,5 +116,24 @@ class CurrencyFacadeTest {
                 "CURRENCY_DELETED",
                 "currency-service",
                 "code: CZK, name: Czech Koruna");
+    }
+
+    @Test
+    void create_WhenAuditFails_PropagatesException() {
+        when(currencyMapper.mapToEntity(currencyCreateDto)).thenReturn(currency);
+        when(currencyService.create(currency)).thenReturn(currency);
+        doThrow(new RuntimeException("broker unavailable")).when(auditClient).logAction(
+                "CURRENCY",
+                currency.getId(),
+                "CURRENCY_CREATED",
+                "currency-service",
+                "code: CZK, name: Czech Koruna");
+
+        assertThatThrownBy(() -> currencyFacade.create(currencyCreateDto))
+                .isInstanceOf(RuntimeException.class)
+                .hasMessageContaining("broker unavailable");
+
+        verify(currencyMapper).mapToEntity(currencyCreateDto);
+        verify(currencyService).create(currency);
     }
 }
