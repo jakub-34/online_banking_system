@@ -25,13 +25,13 @@ spring:
     template:
       session-transacted: true
 
-services:
-  currency:
-    url: ${SERVICES_CURRENCY_URL:http://localhost:8083/api/v1}
-
 account:
   queue:
     name: ${ACCOUNT_QUEUE_NAME:account.operations.queue}
+
+currency:
+  queue:
+    operations: ${CURRENCY_QUEUE_OPERATIONS:currency.operations.queue}
 
 app:
   jms:

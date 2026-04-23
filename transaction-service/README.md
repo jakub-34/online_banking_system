@@ -198,8 +198,10 @@ mvn test -pl transaction-service
 | Property | Value | Purpose |
 |----------|-------|---------|
 | `server.port` | `8082` | HTTP port |
-| `services.account.url` | `http://localhost:8081...` | Account Service location |
-| `services.currency.url` | `http://localhost:8083...` | Currency Service location |
+| `account.queue.name` | `account.operations.queue` | JMS queue for account operations (request/reply) |
+| `currency.queue.operations` | `currency.operations.queue` | JMS queue for currency operations (request/reply) |
+| `audit.queue.name` | `audit.logs.queue` | JMS queue for audit log events |
+| `app.jms.request-timeout-ms` | `5000` | Reply timeout for synchronous JMS calls |
 | `app.scheduled-payments.cron` | `0 0 10 * * *` | Cron expression for payment job (default: daily 10 AM) |
 
 ## Async Audit Integration (Artemis)
