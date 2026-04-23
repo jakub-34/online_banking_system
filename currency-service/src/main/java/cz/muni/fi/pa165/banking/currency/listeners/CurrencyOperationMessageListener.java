@@ -1,14 +1,13 @@
 package cz.muni.fi.pa165.banking.currency.listeners;
 
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
+import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.currency.integration.dto.CurrencyOperationRequest;
 import cz.muni.fi.pa165.banking.currency.integration.dto.CurrencyOperationResponse;
 import cz.muni.fi.pa165.banking.currency.service.ExchangeRateService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.annotation.JmsListener;
-import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -21,33 +20,40 @@ public class CurrencyOperationMessageListener {
     private static final String OPERATION_CONVERT_AMOUNT = "CONVERT_AMOUNT";
 
     private final ExchangeRateService exchangeRateService;
-    private final JmsTemplate jmsTemplate;
     private final ObjectMapper objectMapper;
-    private final String responseQueue;
 
     public CurrencyOperationMessageListener(ExchangeRateService exchangeRateService,
-                                            JmsTemplate jmsTemplate,
-                                            ObjectMapper objectMapper,
-                                            @Value("${currency.queue.responses}") String responseQueue) {
+                                            ObjectMapper objectMapper) {
         this.exchangeRateService = exchangeRateService;
-        this.jmsTemplate = jmsTemplate;
         this.objectMapper = objectMapper;
-        this.responseQueue = responseQueue;
     }
 
     @Transactional
     @JmsListener(destination = "${currency.queue.operations}")
-    public void onMessage(String messageJson) {
+    public String onMessage(String messageJson) {
         log.info("Received currency operation message: {}", messageJson);
         try {
             CurrencyOperationRequest request = objectMapper.readValue(messageJson, CurrencyOperationRequest.class);
             CurrencyOperationResponse response = processRequest(request);
+            response.setSuccess(true);
             String responseJson = objectMapper.writeValueAsString(response);
-            jmsTemplate.convertAndSend(responseQueue, responseJson);
-            log.info("Sent currency operation response to queue '{}': {}", responseQueue, responseJson);
+            log.info("Sending currency operation response: {}", responseJson);
+            return responseJson;
+        } catch (ResourceNotFoundException | IllegalArgumentException e) {
+            log.warn("Currency operation failed with known error: {}", e.getMessage());
+            return serializeError(e.getMessage());
         } catch (Exception e) {
             log.error("Failed to process currency operation message: {}", e.getMessage(), e);
-            throw new RuntimeException("Error processing currency JMS message, triggering rollback", e);
+            return serializeError("Internal error processing currency operation");
+        }
+    }
+
+    private String serializeError(String message) {
+        try {
+            return objectMapper.writeValueAsString(CurrencyOperationResponse.error(message));
+        } catch (Exception e) {
+            log.error("Failed to serialize error response: {}", e.getMessage(), e);
+            return "{\"success\":false,\"error_message\":\"Internal serialization error\"}";
         }
     }
 
