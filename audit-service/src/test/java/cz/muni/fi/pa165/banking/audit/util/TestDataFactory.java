@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.util;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.api.*;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertSeverity;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertStatus;
@@ -55,7 +56,7 @@ public class TestDataFactory {
     public static AuditLog auditLogEntity() {
         AuditLog log = new AuditLog();
         log.setId(AUDIT_LOG_ID);
-        log.setEntityType(ENTITY_TYPE_ACCOUNT);
+        log.setEntityType(EntityType.ACCOUNT);
         log.setEntityId(ENTITY_ID);
         log.setAction(ACTION);
         log.setPerformedBy(PERFORMED_BY);
@@ -66,7 +67,7 @@ public class TestDataFactory {
     public static AuditLog transactionAuditLogEntity() {
         AuditLog log = new AuditLog();
         log.setId(2L);
-        log.setEntityType(ENTITY_TYPE_TRANSACTION);
+        log.setEntityType(EntityType.TRANSACTION);
         log.setEntityId(ENTITY_ID);
         log.setAction("TRANSFER");
         log.setPerformedBy(PERFORMED_BY);

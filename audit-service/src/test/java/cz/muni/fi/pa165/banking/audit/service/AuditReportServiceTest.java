@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import tools.jackson.databind.ObjectMapper;
 import cz.muni.fi.pa165.banking.audit.api.AuditReportDto;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
@@ -33,7 +34,7 @@ class AuditReportServiceTest {
 
     private AuditLog accountLog(Long entityId, String action, LocalDateTime timestamp) {
         AuditLog log = new AuditLog();
-        log.setEntityType("ACCOUNT");
+        log.setEntityType(EntityType.ACCOUNT);
         log.setEntityId(entityId);
         log.setAction(action);
         log.setTimestamp(timestamp);
@@ -42,7 +43,7 @@ class AuditReportServiceTest {
 
     private AuditLog transactionLog(Long entityId, String action, LocalDateTime timestamp, String detailsJson) {
         AuditLog log = new AuditLog();
-        log.setEntityType("TRANSACTION");
+        log.setEntityType(EntityType.TRANSACTION);
         log.setEntityId(entityId);
         log.setAction(action);
         log.setTimestamp(timestamp);

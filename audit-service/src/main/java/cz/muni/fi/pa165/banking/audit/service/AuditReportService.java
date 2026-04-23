@@ -1,9 +1,9 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
 import cz.muni.fi.pa165.banking.audit.api.AuditReportDto;
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType; // PŘIDANÝ IMPORT
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
-import cz.muni.fi.pa165.banking.audit.util.AuditConstants;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -56,7 +56,7 @@ public class AuditReportService {
 
         // Count activities per account
         report.setMostActiveAccounts(filteredLogs.stream()
-                .filter(logItem -> AuditConstants.ENTITY_ACCOUNT.equals(logItem.getEntityType())) // ZMĚNĚNO NA KONSTANTU
+                .filter(logItem -> logItem.getEntityType() == EntityType.ACCOUNT)
                 .collect(Collectors.groupingBy(AuditLog::getEntityId, Collectors.counting())));
 
         // 4. Calculate total transaction volumes from JSON details
@@ -73,12 +73,12 @@ public class AuditReportService {
         }
 
         // Direct account action
-        if (AuditConstants.ENTITY_ACCOUNT.equals(auditLog.getEntityType())) {
+        if (auditLog.getEntityType() == EntityType.ACCOUNT) {
             return accountId.equals(auditLog.getEntityId());
         }
 
         // Transaction action
-        if (AuditConstants.ENTITY_TRANSACTION.equals(auditLog.getEntityType()) && auditLog.getDetails() != null) {
+        if (auditLog.getEntityType() == EntityType.TRANSACTION && auditLog.getDetails() != null) {
             try {
                 JsonNode json = objectMapper.readTree(auditLog.getDetails());
 
@@ -100,7 +100,7 @@ public class AuditReportService {
         Map<String, BigDecimal> volumes = new HashMap<>();
 
         for (AuditLog auditLog : logs) {
-            if (AuditConstants.ENTITY_TRANSACTION.equals(auditLog.getEntityType()) && auditLog.getDetails() != null) {
+            if (auditLog.getEntityType() == EntityType.TRANSACTION && auditLog.getDetails() != null) {
                 try {
                     // Parse details as JSON tree
                     JsonNode json = objectMapper.readTree(auditLog.getDetails());

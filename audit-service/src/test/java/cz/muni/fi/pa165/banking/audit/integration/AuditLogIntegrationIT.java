@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.integration;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,7 +37,7 @@ public class AuditLogIntegrationIT {
         auditLogRepository.deleteAll();
         
         AuditLog log = new AuditLog();
-        log.setEntityType("ACCOUNT");
+        log.setEntityType(EntityType.ACCOUNT);
         log.setEntityId(100L);
         log.setAction("CREATE");
         log.setPerformedBy("admin");

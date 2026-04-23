@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.facade;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.api.AuditLogBasicViewDto;
 import cz.muni.fi.pa165.banking.audit.api.AuditLogCreateDto;
 import cz.muni.fi.pa165.banking.audit.api.AuditLogDetailedViewDto;
@@ -42,12 +43,12 @@ class AuditLogFacadeTest {
         createDto.setPerformedBy("user1");
 
         AuditLog entity = new AuditLog();
-        entity.setEntityType("ACCOUNT");
+        entity.setEntityType(EntityType.ACCOUNT);
         entity.setEntityId(1L);
 
         AuditLog savedEntity = new AuditLog();
         savedEntity.setId(10L);
-        savedEntity.setEntityType("ACCOUNT");
+        savedEntity.setEntityType(EntityType.ACCOUNT);
         savedEntity.setEntityId(1L);
 
         AuditLogDetailedViewDto detailedDto = new AuditLogDetailedViewDto();
@@ -110,7 +111,7 @@ class AuditLogFacadeTest {
     void getLogById_shouldReturnDetailedDto() {
         AuditLog log = new AuditLog();
         log.setId(7L);
-        log.setEntityType("TRANSACTION");
+        log.setEntityType(EntityType.TRANSACTION);
         log.setPerformedBy("system");
 
         AuditLogDetailedViewDto detailedDto = new AuditLogDetailedViewDto();

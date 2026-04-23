@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
@@ -33,7 +34,7 @@ class AuditLogServiceTest {
     @Test
     void saveLog_shouldEvaluateAlertBeforeSaving() {
         AuditLog log = new AuditLog();
-        log.setEntityType("TRANSACTION");
+        log.setEntityType(EntityType.TRANSACTION);
         log.setEntityId(1L);
         log.setTimestamp(LocalDateTime.now());
 
@@ -50,12 +51,12 @@ class AuditLogServiceTest {
     @Test
     void saveLog_shouldSaveAndReturnLog() {
         AuditLog log = new AuditLog();
-        log.setEntityType("BANK_ACCOUNT");
+        log.setEntityType(EntityType.ACCOUNT);
         log.setEntityId(10L);
 
         AuditLog savedLog = new AuditLog();
         savedLog.setId(1L);
-        savedLog.setEntityType("BANK_ACCOUNT");
+        savedLog.setEntityType(EntityType.ACCOUNT);
         savedLog.setEntityId(10L);
 
         when(auditLogRepository.save(log)).thenReturn(savedLog);
@@ -63,7 +64,7 @@ class AuditLogServiceTest {
         AuditLog result = auditLogService.saveLog(log);
 
         assertThat(result.getId()).isEqualTo(1L);
-        assertThat(result.getEntityType()).isEqualTo("BANK_ACCOUNT");
+        assertThat(result.getEntityType()).isEqualTo(EntityType.ACCOUNT); 
         verify(auditLogRepository).save(log);
     }
 
@@ -97,14 +98,14 @@ class AuditLogServiceTest {
     void findLogById_shouldReturnLogWhenFound() {
         AuditLog log = new AuditLog();
         log.setId(5L);
-        log.setEntityType("ACCOUNT");
+        log.setEntityType(EntityType.ACCOUNT);
 
         when(auditLogRepository.findById(5L)).thenReturn(Optional.of(log));
 
         AuditLog result = auditLogService.findLogById(5L);
 
         assertThat(result).isEqualTo(log);
-        assertThat(result.getEntityType()).isEqualTo("ACCOUNT");
+        assertThat(result.getEntityType()).isEqualTo(EntityType.ACCOUNT); 
         verify(auditLogRepository).findById(5L);
     }
 
@@ -124,15 +125,14 @@ class AuditLogServiceTest {
         AuditLog log1 = new AuditLog();
         log1.setId(1L);
         log1.setEntityId(42L);
-        log1.setEntityType("ACCOUNT");
+        log1.setEntityType(EntityType.ACCOUNT);
 
-        when(auditLogRepository.findByEntityIdAndEntityType(42L, "ACCOUNT"))
+        when(auditLogRepository.findByEntityIdAndEntityType(42L, EntityType.ACCOUNT)) 
                 .thenReturn(List.of(log1));
-
         List<AuditLog> result = auditLogService.findLogsByEntity(42L, "ACCOUNT");
 
         assertThat(result).hasSize(1);
         assertThat(result.get(0).getEntityId()).isEqualTo(42L);
-        verify(auditLogRepository).findByEntityIdAndEntityType(42L, "ACCOUNT");
+        verify(auditLogRepository).findByEntityIdAndEntityType(42L, EntityType.ACCOUNT);
     }
 }
