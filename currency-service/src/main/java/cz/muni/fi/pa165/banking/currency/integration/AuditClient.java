@@ -3,7 +3,6 @@ package cz.muni.fi.pa165.banking.currency.integration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashMap;
@@ -24,7 +23,6 @@ public class AuditClient {
         this.queueName = queueName;
     }
 
-    @Transactional
     public void logAction(String entityType, Long entityId, String action,
                           String performedBy, String details) {
         Map<String, Object> body = new HashMap<>();
