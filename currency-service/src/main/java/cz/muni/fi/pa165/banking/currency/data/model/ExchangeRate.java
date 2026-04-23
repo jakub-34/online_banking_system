@@ -30,7 +30,6 @@ public class ExchangeRate {
     private LocalDateTime fetchedAt;
 
     public ExchangeRate() {
-        this.fetchedAt = LocalDateTime.now();
     }
 
     public Long getId() {
