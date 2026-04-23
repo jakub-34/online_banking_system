@@ -40,7 +40,7 @@ REST Controller  -->  Facade  -->  Service  -->  Integration Clients  -->  Exter
 | Exception Handling | `rest/exceptionhandling/` | Global error responses |
 | Facade | `facade/` | Orchestrates logic, maps internal entities to public DTOs |
 | Service | `service/` | Core business logic, transaction execution, scheduling |
-| Integration | `integration/` | REST Clients for Account and Currency services |
+| Integration | `integration/` | JMS clients for Account and Currency services, audit producer |
 | Repository | `data/repository/` | Data access (in-memory for M1) |
 | Model | `data/model/` | Domain entities (`Transaction`, `ScheduledPayment`) |
 | DTOs | `api/` | Data transfer objects for REST layer |
@@ -59,7 +59,8 @@ cz.muni.fi.pa165.banking.transaction
 │   ├── ScheduledPaymentCreateDto     -- input: create recurring payment
 │   └── ...
 ├── config/
-│   └── ClientConfig                  -- RestClient configuration
+│   ├── ClientConfig                  -- Jackson ObjectMapper configuration
+│   └── JmsConfig                     -- JmsTemplate (transacted, request-reply)
 ├── data/
 │   ├── enums/
 │   │   ├── TransactionType           -- DEPOSIT, WITHDRAWAL, TRANSFER
@@ -78,9 +79,13 @@ cz.muni.fi.pa165.banking.transaction
 │   ├── TransactionFacade             -- Transaction processing entry point
 │   └── ScheduledPaymentFacade        -- Scheduled payment management
 ├── integration/
-│   ├── AccountClient                 -- Communicates with Account Service
-│   ├── CurrencyClient                -- Communicates with Currency Service
+│   ├── AccountClient                 -- Account Service contract
+│   ├── JmsAccountClient              -- JMS request/reply impl of AccountClient
+│   ├── CurrencyClient                -- Currency Service contract
+│   ├── JmsCurrencyClient             -- JMS request/reply impl of CurrencyClient
 │   └── dto/                          -- DTOs for external service responses
+├── messaging/
+│   └── AuditLogMessageProducer       -- Publishes audit events to Artemis
 ├── mappers/
 │   ├── TransactionMapper             -- MapStruct
 │   └── ScheduledPaymentMapper

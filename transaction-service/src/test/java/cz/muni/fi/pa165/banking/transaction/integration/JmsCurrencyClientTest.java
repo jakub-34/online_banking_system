@@ -87,6 +87,6 @@ class JmsCurrencyClientTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> client.findExchangeRate("CZK", "EUR"));
 
-        assertTrue(ex.getMessage().contains("No response from currency-service"));
+        assertTrue(ex.getMessage().contains("Currency JMS call failed"));
     }
 }
