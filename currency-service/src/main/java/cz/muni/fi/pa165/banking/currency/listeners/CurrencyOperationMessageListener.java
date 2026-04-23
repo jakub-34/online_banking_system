@@ -44,7 +44,7 @@ public class CurrencyOperationMessageListener {
             return serializeError(e.getMessage());
         } catch (Exception e) {
             log.error("Failed to process currency operation message: {}", e.getMessage(), e);
-            throw new RuntimeException("Error processing currency JMS message, triggering rollback", e);
+            return serializeError("Internal error processing currency operation");
         }
     }
 
@@ -52,7 +52,8 @@ public class CurrencyOperationMessageListener {
         try {
             return objectMapper.writeValueAsString(CurrencyOperationResponse.error(message));
         } catch (Exception e) {
-            throw new RuntimeException(e);
+            log.error("Failed to serialize error response: {}", e.getMessage(), e);
+            return "{\"success\":false,\"error_message\":\"Internal serialization error\"}";
         }
     }
 
