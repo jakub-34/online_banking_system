@@ -91,4 +91,13 @@ class CurrencyRestControllerTest {
         mockMvc.perform(delete("/currencies/{id}", 1L))
                 .andExpect(status().isNoContent());
     }
+
+    @Test
+    void missingRoute_ReturnsNotFoundInsteadOfInternalServerError() throws Exception {
+        mockMvc.perform(get("/missing-route")
+                        .accept(MediaType.APPLICATION_JSON_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value("404 NOT_FOUND"))
+                .andExpect(jsonPath("$.path").value("/missing-route"));
+    }
 }

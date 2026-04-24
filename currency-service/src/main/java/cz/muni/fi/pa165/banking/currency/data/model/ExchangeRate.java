@@ -1,19 +1,35 @@
 package cz.muni.fi.pa165.banking.currency.data.model;
 
+import jakarta.persistence.*;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+@Entity
+@Table(
+        name = "exchange_rates",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"from_currency_code", "to_currency_code"})
+)
 public class ExchangeRate {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @Column(name = "from_currency_code", nullable = false)
     private String fromCurrencyCode;
+
+    @Column(name = "to_currency_code", nullable = false)
     private String toCurrencyCode;
+
+    @Column(nullable = false)
     private BigDecimal rate;
+
+    @Column(nullable = false)
     private LocalDateTime fetchedAt;
 
     public ExchangeRate() {
-        this.fetchedAt = LocalDateTime.now();
     }
 
     public Long getId() {
@@ -61,13 +77,12 @@ public class ExchangeRate {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         ExchangeRate that = (ExchangeRate) o;
-        return Objects.equals(fromCurrencyCode, that.fromCurrencyCode) &&
-                Objects.equals(toCurrencyCode, that.toCurrencyCode);
+        return id != null && Objects.equals(id, that.id);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(fromCurrencyCode, toCurrencyCode);
+        return Objects.hash(id);
     }
 
     @Override

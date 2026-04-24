@@ -1,19 +1,25 @@
 package cz.muni.fi.pa165.banking.currency.data.repository;
 
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface ExchangeRateRepository {
+@Repository
+public interface ExchangeRateRepository extends JpaRepository<ExchangeRate, Long> {
 
-    Optional<ExchangeRate> findById(Long id);
+    Optional<ExchangeRate> findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase(
+            String fromCurrencyCode,
+            String toCurrencyCode
+    );
 
-    Optional<ExchangeRate> findByFromAndTo(String fromCurrencyCode, String toCurrencyCode);
+    List<ExchangeRate> findByFromCurrencyCodeIgnoreCase(String fromCurrencyCode);
 
-    List<ExchangeRate> findAll();
+    List<ExchangeRate> findByToCurrencyCodeIgnoreCase(String toCurrencyCode);
 
-    ExchangeRate save(ExchangeRate exchangeRate);
-
-    void deleteById(Long id);
+    default Optional<ExchangeRate> findByFromAndTo(String fromCurrencyCode, String toCurrencyCode) {
+        return findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase(fromCurrencyCode, toCurrencyCode);
+    }
 }

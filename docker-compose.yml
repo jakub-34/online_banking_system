@@ -23,6 +23,20 @@ services:
     depends_on:
       - artemis
 
+  currency-service:
+    build:
+      context: ./currency-service
+      dockerfile: Dockerfile
+    container_name: currency-service
+    ports:
+      - "8083:8083"
+    environment:
+      SPRING_ARTEMIS_BROKER_URL: tcp://artemis:61616
+      SPRING_ARTEMIS_USER: artemis
+      SPRING_ARTEMIS_PASSWORD: artemis
+    depends_on:
+      - artemis
+
   audit-service:
     build:
       context: ./audit-service
