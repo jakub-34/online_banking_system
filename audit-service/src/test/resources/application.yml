@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:audittestdb;DB_CLOSE_DELAY=-1
+    driverClassName: org.h2.Driver
+    username: sa
+    password: password
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jms.artemis.ArtemisAutoConfiguration
+      - org.springframework.boot.autoconfigure.jms.JmsAutoConfiguration
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+audit:
+  queue:
+    name: audit.logs.queue
+  alert:
+    high-velocity-threshold: 3

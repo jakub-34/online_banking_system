@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.data.model;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Objects;
@@ -12,8 +13,9 @@ public class AuditLog {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
 	private Long id;
 
-    @Column(nullable = false)
-    private String entityType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "entity_type", nullable = false)
+    private EntityType entityType;
 
     @Column(nullable = false)
     private Long entityId;
@@ -37,8 +39,8 @@ public class AuditLog {
 	public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     
-    public String getEntityType() { return entityType; }
-    public void setEntityType(String entityType) { this.entityType = entityType; }
+    public EntityType getEntityType() { return entityType; }
+    public void setEntityType(EntityType entityType) { this.entityType = entityType; }
     
     public Long getEntityId() { return entityId; }
     public void setEntityId(Long entityId) { this.entityId = entityId; }

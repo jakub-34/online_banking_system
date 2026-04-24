@@ -15,6 +15,7 @@ It is responsible for centralizing audit logs and automatically detecting suspic
 
 Other microservices can integrate with the Audit Service in two ways: **Asynchronously** (Recommended) or **Synchronously**. 
 *Note: The API and Queue consume JSON in `snake_case` format.*
+*Note: Supported entity_type values are defined by the internal Enum*
 
 ### Option A: Asynchronous Messaging (Recommended)
 Send a JSON message to the ActiveMQ queue. This ensures that the caller microservice is not blocked and logs are not lost during temporary network outages.
@@ -22,7 +23,7 @@ Send a JSON message to the ActiveMQ queue. This ensures that the caller microser
 * **Queue Name:** `audit.logs.queue`
 
 ### Option B: Synchronous REST API
-Send a `POST` request to `/api/v1/audit-logs` for every significant business action.
+Send a `POST` request to `/audit-logs` for every significant business action.
 
 ### 1. Standard Logging (e.g., Account creation)
 For standard actions, the `details` field is a simple string.
@@ -82,3 +83,10 @@ The service exposes the following endpoints. The default context path is `/api/v
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET`  | `/reports/activity` | Generates a statistical report of transaction volumes and account activity. <br> *Optional query parameters:* `?days={int}&accountId={long}` |
+
+## Running with Docker
+This service is fully containerized and linked to the shared `docker-compose.yml` in the project's root directory, which also handles starting the asynchronous ActiveMQ Artemis broker.
+
+To run the service, navigate to the root directory of the entire project and execute the following command:
+`docker-compose up --build`
+The service will then be running on port `8084`.

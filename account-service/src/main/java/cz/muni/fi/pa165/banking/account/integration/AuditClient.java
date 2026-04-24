@@ -5,7 +5,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.util.HashMap;
@@ -28,24 +27,19 @@ public class AuditClient {
         this.queueName = queueName;
     }
 
-    @Transactional
     public void logAction(String entityType, Long entityId, String action,
                           String performedBy, String details) {
-        try {
-            Map<String, Object> body = new HashMap<>();
-            body.put("entity_type", entityType);
-            body.put("entity_id", entityId);
-            body.put("action", action);
-            body.put("performed_by", performedBy);
-            if (details != null) {
-                body.put("details", details);
-            }
-
-            String json = objectMapper.writeValueAsString(body);
-            jmsTemplate.convertAndSend(queueName, json);
-            log.info("Sent audit log message to queue '{}': {}", queueName, json);
-        } catch (Exception e) {
-            log.warn("Failed to send audit log message: {}", e.getMessage(), e);
+        Map<String, Object> body = new HashMap<>();
+        body.put("entity_type", entityType);
+        body.put("entity_id", entityId);
+        body.put("action", action);
+        body.put("performed_by", performedBy);
+        if (details != null) {
+            body.put("details", details);
         }
+
+        String json = objectMapper.writeValueAsString(body);
+        jmsTemplate.convertAndSend(queueName, json);
+        log.info("Sent audit log message to queue '{}': {}", queueName, json);
     }
 }

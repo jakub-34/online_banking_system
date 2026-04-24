@@ -6,8 +6,11 @@ import jakarta.validation.constraints.Pattern;
 
 public class AuditLogCreateDto {
 
-	@NotBlank
-    @Pattern(regexp = "^(ACCOUNT|TRANSACTION|CURRENCY)$", message = "Entity type must be exactly one of: ACCOUNT, TRANSACTION, CURRENCY")
+	@NotBlank(message = "Entity type is required")
+    @Pattern(
+        regexp = "^(ACCOUNT|TRANSACTION|CURRENCY|SYSTEM|USER|CARD|LOAN|CUSTOMER)$", 
+        message = "Entity type must be one of the supported types: ACCOUNT, TRANSACTION, CURRENCY, SYSTEM, USER, CARD, LOAN, CUSTOMER"
+    )
     private String entityType;
 
     @NotNull
