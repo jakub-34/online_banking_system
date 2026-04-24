@@ -2,12 +2,16 @@ package cz.muni.fi.pa165.banking.transaction.messaging;
 
 import tools.jackson.databind.ObjectMapper;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
 
 @Component
 public class AuditLogMessageProducer {
+
+    private static final Logger log = LoggerFactory.getLogger(AuditLogMessageProducer.class);
 
     private final JmsTemplate jmsTemplate;
     private final ObjectMapper objectMapper;
@@ -26,7 +30,7 @@ public class AuditLogMessageProducer {
             String messageJson = objectMapper.writeValueAsString(auditLogDto);
             jmsTemplate.convertAndSend(queueName, messageJson);
         } catch (Exception e) {
-            throw new IllegalStateException("Failed to serialize audit log message", e);
+            log.warn("Failed to send audit log message", e);
         }
     }
 }

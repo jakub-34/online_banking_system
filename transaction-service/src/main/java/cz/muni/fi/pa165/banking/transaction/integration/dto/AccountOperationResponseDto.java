@@ -1,26 +1,14 @@
 package cz.muni.fi.pa165.banking.transaction.integration.dto;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 import java.math.BigDecimal;
 
-@JsonIgnoreProperties(ignoreUnknown = true)
 public class AccountOperationResponseDto {
 
     private boolean success;
-
-    @JsonProperty("error_message")
     private String errorMessage;
-
-    @JsonProperty("account_id")
     private Long accountId;
-
     private String status;
-
-    @JsonProperty("currency_code")
     private String currencyCode;
-
     private BigDecimal balance;
 
     public boolean isSuccess() {
@@ -71,4 +59,3 @@ public class AccountOperationResponseDto {
         this.balance = balance;
     }
 }
-

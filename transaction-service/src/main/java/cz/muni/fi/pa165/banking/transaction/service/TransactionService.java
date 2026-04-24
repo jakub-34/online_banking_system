@@ -159,8 +159,7 @@ public class TransactionService {
             auditLog.setDetails(objectMapper.writeValueAsString(details));
             auditLogMessageProducer.sendAuditLog(auditLog);
         } catch (Exception e) {
-            log.error("Failed to serialize audit log details for transactionId={}", t.getId(), e);
-            throw new IllegalStateException("Could not serialize transaction audit details", e);
+            log.warn("Failed to send audit log for transactionId={}", t.getId(), e);
         }
     }
 }

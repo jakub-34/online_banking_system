@@ -1,20 +1,11 @@
 package cz.muni.fi.pa165.banking.transaction.integration.dto;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
-
 public class AuditLogDto {
 
-    @JsonProperty("entity_type")
     private String entityType;
-
-    @JsonProperty("entity_id")
     private Long entityId;
-
     private String action;
-
-    @JsonProperty("performed_by")
     private String performedBy;
-
     private String details;
 
     public AuditLogDto() {}
@@ -67,4 +58,3 @@ public class AuditLogDto {
         this.details = details;
     }
 }
-
