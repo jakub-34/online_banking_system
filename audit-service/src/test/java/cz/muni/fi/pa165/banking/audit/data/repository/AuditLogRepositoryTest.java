@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.data.repository;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,14 +24,14 @@ public class AuditLogRepositoryTest {
     @Test
     public void testFindByEntityIdAndEntityType() {
         AuditLog log = new AuditLog();
-        log.setEntityType("ACCOUNT");
+        log.setEntityType(EntityType.ACCOUNT);
         log.setEntityId(10L);
         log.setAction("CREATE");
         log.setPerformedBy("admin");
         log.setDetails("Account created");
         entityManager.persistAndFlush(log);
 
-        List<AuditLog> results = auditLogRepository.findByEntityIdAndEntityType(10L, "ACCOUNT");
+        List<AuditLog> results = auditLogRepository.findByEntityIdAndEntityType(10L, EntityType.ACCOUNT);
 
         assertThat(results).hasSize(1);
         assertThat(results.get(0).getAction()).isEqualTo("CREATE");
@@ -39,7 +40,7 @@ public class AuditLogRepositoryTest {
     @Test
     public void testFindByEntityTypeOrderByTimestampDesc() throws InterruptedException {
         AuditLog oldLog = new AuditLog();
-        oldLog.setEntityType("TRANSACTION");
+        oldLog.setEntityType(EntityType.TRANSACTION);
         oldLog.setEntityId(1L);
         oldLog.setAction("CREATE");
         oldLog.setPerformedBy("user");
@@ -47,7 +48,7 @@ public class AuditLogRepositoryTest {
         entityManager.persist(oldLog);
 
         AuditLog newLog = new AuditLog();
-        newLog.setEntityType("TRANSACTION");
+        newLog.setEntityType(EntityType.TRANSACTION);
         newLog.setEntityId(2L);
         newLog.setAction("UPDATE");
         newLog.setPerformedBy("user");
@@ -56,7 +57,7 @@ public class AuditLogRepositoryTest {
         
         entityManager.flush();
 
-        List<AuditLog> results = auditLogRepository.findByEntityTypeOrderByTimestampDesc("TRANSACTION");
+        List<AuditLog> results = auditLogRepository.findByEntityTypeOrderByTimestampDesc(EntityType.TRANSACTION);
 
         assertThat(results).hasSize(2);
         assertThat(results.get(0).getEntityId()).isEqualTo(2L);
@@ -68,7 +69,7 @@ public class AuditLogRepositoryTest {
         LocalDateTime cutoff = LocalDateTime.now().minusDays(2);
         
         AuditLog oldLog = new AuditLog();
-        oldLog.setEntityType("CUSTOMER");
+        oldLog.setEntityType(EntityType.CUSTOMER);
         oldLog.setEntityId(5L);
         oldLog.setAction("DELETE");
         oldLog.setPerformedBy("system");
@@ -76,7 +77,7 @@ public class AuditLogRepositoryTest {
         entityManager.persist(oldLog);
 
         AuditLog recentLog = new AuditLog();
-        recentLog.setEntityType("CUSTOMER");
+        recentLog.setEntityType(EntityType.CUSTOMER);
         recentLog.setEntityId(6L);
         recentLog.setAction("CREATE");
         recentLog.setPerformedBy("system");
@@ -94,7 +95,7 @@ public class AuditLogRepositoryTest {
 	@Test
     public void save_validLog_persistsAndGeneratesId() {
         AuditLog log = new AuditLog();
-        log.setEntityType("SYSTEM");
+        log.setEntityType(EntityType.SYSTEM);
         log.setEntityId(0L);
         log.setAction("STARTUP");
         log.setPerformedBy("system");
@@ -109,7 +110,7 @@ public class AuditLogRepositoryTest {
     @Test
     public void findById_existingLog_returnsLog() {
         AuditLog log = new AuditLog();
-        log.setEntityType("ACCOUNT");
+        log.setEntityType(EntityType.ACCOUNT);
         log.setEntityId(1L);
         log.setAction("UPDATE");
         log.setPerformedBy("user");
@@ -124,7 +125,7 @@ public class AuditLogRepositoryTest {
     @Test
     public void deleteById_existingLog_removesLog() {
         AuditLog log = new AuditLog();
-        log.setEntityType("TRANSACTION");
+        log.setEntityType(EntityType.TRANSACTION);
         log.setEntityId(5L);
         log.setAction("FAIL");
         log.setPerformedBy("system");

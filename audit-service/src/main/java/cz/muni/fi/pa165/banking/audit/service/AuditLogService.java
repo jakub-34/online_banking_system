@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
@@ -43,6 +44,14 @@ public class AuditLogService {
     }
 
     public List<AuditLog> findLogsByEntity(Long entityId, String entityType) {
-        return auditLogRepository.findByEntityIdAndEntityType(entityId, entityType);
+        try {
+            EntityType typeEnum = EntityType.valueOf(entityType.toUpperCase());
+            return auditLogRepository.findByEntityIdAndEntityType(entityId, typeEnum);
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid entity type requested: {}", entityType);
+    
+            throw new IllegalArgumentException("Invalid entity type: " + entityType + 
+                    ". Supported types are: " + java.util.Arrays.toString(EntityType.values()));
+        }
     }
 }

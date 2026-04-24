@@ -1,10 +1,11 @@
 package cz.muni.fi.pa165.banking.audit.service;
 
-import cz.muni.fi.pa165.banking.audit.util.AuditConstants;
+import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.enums.AlertSeverity;
 import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -15,6 +16,9 @@ public class AlertEngineService {
 	
 	private final AlertService alertService;
     private final AuditLogRepository auditLogRepository;
+
+    @Value("${audit.alert.high-velocity-threshold:3}")
+    private int highVelocityThreshold;
 
 	public AlertEngineService(AlertService alertService, AuditLogRepository auditLogRepository) {
         this.alertService = alertService;
@@ -27,8 +31,7 @@ public class AlertEngineService {
             log.setTimestamp(LocalDateTime.now());
         }
         // We are only interested in logs that relate to bank accounts and transactions
-        if (!AuditConstants.ENTITY_ACCOUNT.equalsIgnoreCase(log.getEntityType()) && 
-            !AuditConstants.ENTITY_TRANSACTION.equalsIgnoreCase(log.getEntityType())) {
+        if (log.getEntityType() != EntityType.ACCOUNT && log.getEntityType() != EntityType.TRANSACTION) {
             return;
         }
 
@@ -60,7 +63,7 @@ public class AlertEngineService {
                 .count();
 
         // If there are more than 3 actions in the last minute (including the current one), trigger an alert
-        if (recentActionsCount >= AuditConstants.HIGH_VELOCITY_ACTIVITY_THRESHOLD) {
+        if (recentActionsCount >= highVelocityThreshold) {
             Alert alert = new Alert();
             alert.setAccountId(log.getEntityId());
             alert.setRuleType("HIGH_VELOCITY_ACTIVITY");

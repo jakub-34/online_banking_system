@@ -34,7 +34,7 @@ public class AuditLogMessageListener {
     public void onMessage(String messageJson) {
         log.info("Received asynchronous audit log message: {}", messageJson);
         try {
-            // Desrialization JSON message to DTO
+            // Deserialization JSON message to DTO
             AuditLogCreateDto dto = objectMapper.readValue(messageJson, AuditLogCreateDto.class);
             
             // Mapping DTO to Entity

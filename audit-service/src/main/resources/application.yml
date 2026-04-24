@@ -25,3 +25,5 @@ spring:
 audit:
   queue:
     name: audit.logs.queue
+  alert:
+    high-velocity-threshold: 3
