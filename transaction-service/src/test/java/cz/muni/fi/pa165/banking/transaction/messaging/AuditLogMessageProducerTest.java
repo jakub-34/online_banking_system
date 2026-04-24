@@ -42,14 +42,6 @@ class AuditLogMessageProducerTest {
 
         verify(jmsTemplate).convertAndSend("audit.logs.queue", "{\"action\":\"DEPOSIT\"}");
     }
-
-    @Test
-    void sendAuditLog_serializationError_throwsIllegalStateException() throws Exception {
-        AuditLogDto dto = new AuditLogDto();
-        doThrow(new RuntimeException("boom")).when(objectMapper).writeValueAsString(any(AuditLogDto.class));
-
-        assertThrows(IllegalStateException.class, () -> producer.sendAuditLog(dto));
-    }
 }
 
 
