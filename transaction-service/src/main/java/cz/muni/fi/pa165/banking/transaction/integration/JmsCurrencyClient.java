@@ -1,7 +1,6 @@
 package cz.muni.fi.pa165.banking.transaction.integration;
 
 import cz.muni.fi.pa165.banking.transaction.integration.dto.CurrencyOperationResponseDto;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
@@ -14,7 +13,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Component
-@ConditionalOnBean(JmsTemplate.class)
 public class JmsCurrencyClient implements CurrencyClient {
 
     private final JmsTemplate jmsTemplate;
