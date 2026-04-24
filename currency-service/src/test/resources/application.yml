@@ -23,4 +23,3 @@ audit:
 currency:
   queue:
     operations: currency.operations.queue
-    responses: currency.responses.queue

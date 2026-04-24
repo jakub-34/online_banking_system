@@ -1,24 +1,21 @@
 package cz.muni.fi.pa165.banking.currency.listeners;
 
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
-import cz.muni.fi.pa165.banking.currency.integration.dto.CurrencyOperationRequest;
+import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.integration.dto.CurrencyOperationResponse;
 import cz.muni.fi.pa165.banking.currency.service.ExchangeRateService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jms.core.JmsTemplate;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -27,29 +24,19 @@ class CurrencyOperationMessageListenerTest {
     @Mock
     private ExchangeRateService exchangeRateService;
 
-    @Mock
-    private JmsTemplate jmsTemplate;
-
     private ObjectMapper objectMapper;
     private CurrencyOperationMessageListener listener;
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
-        listener = new CurrencyOperationMessageListener(
-                exchangeRateService,
-                jmsTemplate,
-                objectMapper,
-                "currency.responses.queue");
+        objectMapper = JsonMapper.builder()
+                .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                .build();
+        listener = new CurrencyOperationMessageListener(exchangeRateService, objectMapper);
     }
 
     @Test
-    void getExchangeRateRequest_sendsRateResponse() throws Exception {
-        CurrencyOperationRequest request = new CurrencyOperationRequest();
-        request.setOperation("GET_EXCHANGE_RATE");
-        request.setFromCurrencyCode("CZK");
-        request.setToCurrencyCode("EUR");
-
+    void getExchangeRateRequest_returnsRateResponse() throws Exception {
         ExchangeRate exchangeRate = new ExchangeRate();
         exchangeRate.setFromCurrencyCode("CZK");
         exchangeRate.setToCurrencyCode("EUR");
@@ -57,50 +44,74 @@ class CurrencyOperationMessageListenerTest {
 
         when(exchangeRateService.findByFromAndTo("CZK", "EUR")).thenReturn(exchangeRate);
 
-        listener.onMessage(objectMapper.writeValueAsString(request));
+        String request = """
+                {"operation": "GET_EXCHANGE_RATE", "from_currency_code": "CZK", "to_currency_code": "EUR"}
+                """;
 
-        ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jmsTemplate).convertAndSend(eq("currency.responses.queue"), payloadCaptor.capture());
+        String responseJson = listener.onMessage(request);
+        CurrencyOperationResponse response = objectMapper.readValue(responseJson, CurrencyOperationResponse.class);
 
-        String response = payloadCaptor.getValue();
-        assertThat(response).contains("\"operation\":\"GET_EXCHANGE_RATE\"");
-        assertThat(response).contains("\"fromCurrencyCode\":\"CZK\"");
-        assertThat(response).contains("\"toCurrencyCode\":\"EUR\"");
-        assertThat(response).contains("\"rate\":0.04");
+        assertThat(response.isSuccess()).isTrue();
+        assertThat(response.getOperation()).isEqualTo("GET_EXCHANGE_RATE");
+        assertThat(response.getFromCurrencyCode()).isEqualTo("CZK");
+        assertThat(response.getToCurrencyCode()).isEqualTo("EUR");
+        assertThat(response.getRate()).isEqualByComparingTo(new BigDecimal("0.04"));
+        assertThat(response.getErrorMessage()).isNull();
     }
 
     @Test
-    void convertAmountRequest_sendsConvertedAmountResponse() throws Exception {
-        CurrencyOperationRequest request = new CurrencyOperationRequest();
-        request.setOperation("CONVERT_AMOUNT");
-        request.setFromCurrencyCode("CZK");
-        request.setToCurrencyCode("EUR");
-        request.setAmount(new BigDecimal("1000.00"));
-
+    void convertAmountRequest_returnsConvertedAmountResponse() throws Exception {
         when(exchangeRateService.convert("CZK", "EUR", new BigDecimal("1000.00")))
                 .thenReturn(new BigDecimal("40.00"));
 
-        listener.onMessage(objectMapper.writeValueAsString(request));
+        String request = """
+                {"operation": "CONVERT_AMOUNT", "from_currency_code": "CZK", "to_currency_code": "EUR", "amount": 1000.00}
+                """;
 
-        ArgumentCaptor<String> payloadCaptor = ArgumentCaptor.forClass(String.class);
-        verify(jmsTemplate).convertAndSend(eq("currency.responses.queue"), payloadCaptor.capture());
+        String responseJson = listener.onMessage(request);
+        CurrencyOperationResponse response = objectMapper.readValue(responseJson, CurrencyOperationResponse.class);
 
-        String response = payloadCaptor.getValue();
-        assertThat(response).contains("\"operation\":\"CONVERT_AMOUNT\"");
-        assertThat(response).contains("\"convertedAmount\":40.00");
+        assertThat(response.isSuccess()).isTrue();
+        assertThat(response.getOperation()).isEqualTo("CONVERT_AMOUNT");
+        assertThat(response.getConvertedAmount()).isEqualByComparingTo(new BigDecimal("40.00"));
+        assertThat(response.getErrorMessage()).isNull();
     }
 
     @Test
-    void unsupportedOperation_throwsAndDoesNotSendResponse() throws Exception {
-        CurrencyOperationRequest request = new CurrencyOperationRequest();
-        request.setOperation("UNKNOWN");
-        request.setFromCurrencyCode("CZK");
-        request.setToCurrencyCode("EUR");
+    void exchangeRateNotFound_returnsErrorResponse() throws Exception {
+        when(exchangeRateService.findByFromAndTo("CZK", "USD"))
+                .thenThrow(new ResourceNotFoundException("Exchange rate not found for CZK->USD"));
 
-        assertThatThrownBy(() -> listener.onMessage(objectMapper.writeValueAsString(request)))
-                .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Error processing currency JMS message");
+        String request = """
+                {"operation": "GET_EXCHANGE_RATE", "from_currency_code": "CZK", "to_currency_code": "USD"}
+                """;
 
-        verify(jmsTemplate, never()).convertAndSend(eq("currency.responses.queue"), org.mockito.ArgumentMatchers.anyString());
+        String responseJson = listener.onMessage(request);
+        CurrencyOperationResponse response = objectMapper.readValue(responseJson, CurrencyOperationResponse.class);
+
+        assertThat(response.isSuccess()).isFalse();
+        assertThat(response.getErrorMessage()).contains("Exchange rate not found for CZK->USD");
+    }
+
+    @Test
+    void unsupportedOperation_returnsErrorResponse() throws Exception {
+        String request = """
+                {"operation": "UNKNOWN", "from_currency_code": "CZK", "to_currency_code": "EUR"}
+                """;
+
+        String responseJson = listener.onMessage(request);
+        CurrencyOperationResponse response = objectMapper.readValue(responseJson, CurrencyOperationResponse.class);
+
+        assertThat(response.isSuccess()).isFalse();
+        assertThat(response.getErrorMessage()).contains("Unsupported currency operation");
+    }
+
+    @Test
+    void malformedJson_returnsErrorResponse() throws Exception {
+        String responseJson = listener.onMessage("not valid json");
+        CurrencyOperationResponse response = objectMapper.readValue(responseJson, CurrencyOperationResponse.class);
+
+        assertThat(response.isSuccess()).isFalse();
+        assertThat(response.getErrorMessage()).contains("Internal error");
     }
 }

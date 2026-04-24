@@ -9,6 +9,15 @@ public class CurrencyOperationResponse {
     private String toCurrencyCode;
     private BigDecimal rate;
     private BigDecimal convertedAmount;
+    private boolean success;
+    private String errorMessage;
+
+    public static CurrencyOperationResponse error(String errorMessage) {
+        CurrencyOperationResponse response = new CurrencyOperationResponse();
+        response.success = false;
+        response.errorMessage = errorMessage;
+        return response;
+    }
 
     public String getOperation() {
         return operation;
@@ -48,5 +57,21 @@ public class CurrencyOperationResponse {
 
     public void setConvertedAmount(BigDecimal convertedAmount) {
         this.convertedAmount = convertedAmount;
+    }
+
+    public boolean isSuccess() {
+        return success;
+    }
+
+    public void setSuccess(boolean success) {
+        this.success = success;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 }
