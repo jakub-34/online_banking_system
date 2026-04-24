@@ -8,7 +8,9 @@ This service handles:
 - Execution of financial transactions (deposits, withdrawals, transfers)
 - Cross-currency transfer logic with automatic exchange rate conversion
 - Management and execution of recurring scheduled payments
-- Validation of funds and account status via Account Service integration
+- Validation of funds and account status via Account Service integration (JMS request/reply)
+- Exchange rate lookups via Currency Service integration (JMS request/reply)
+- Asynchronous audit log delivery via Audit Service integration (JMS one-way)
 
 ## Build & Run
 
@@ -40,8 +42,9 @@ REST Controller  -->  Facade  -->  Service  -->  Integration Clients  -->  Exter
 | Exception Handling | `rest/exceptionhandling/` | Global error responses |
 | Facade | `facade/` | Orchestrates logic, maps internal entities to public DTOs |
 | Service | `service/` | Core business logic, transaction execution, scheduling |
-| Integration | `integration/` | REST Clients for Account and Currency services |
-| Repository | `data/repository/` | Data access (in-memory for M1) |
+| Integration | `integration/` | JMS clients for Account and Currency services |
+| Messaging | `messaging/` | JMS producers (audit logs) |
+| Repository | `data/repository/` | Spring Data JPA repositories on H2 |
 | Model | `data/model/` | Domain entities (`Transaction`, `ScheduledPayment`) |
 | DTOs | `api/` | Data transfer objects for REST layer |
 | Mappers | `mappers/` | MapStruct interfaces for entity-DTO conversion |
@@ -59,7 +62,8 @@ cz.muni.fi.pa165.banking.transaction
 │   ├── ScheduledPaymentCreateDto     -- input: create recurring payment
 │   └── ...
 ├── config/
-│   └── ClientConfig                  -- RestClient configuration
+│   ├── ClientConfig                  -- Jackson ObjectMapper configuration
+│   └── JmsConfig                     -- JmsTemplate (transacted, request-reply)
 ├── data/
 │   ├── enums/
 │   │   ├── TransactionType           -- DEPOSIT, WITHDRAWAL, TRANSFER
@@ -78,9 +82,13 @@ cz.muni.fi.pa165.banking.transaction
 │   ├── TransactionFacade             -- Transaction processing entry point
 │   └── ScheduledPaymentFacade        -- Scheduled payment management
 ├── integration/
-│   ├── AccountClient                 -- Communicates with Account Service
-│   ├── CurrencyClient                -- Communicates with Currency Service
+│   ├── AccountClient                 -- Account Service contract
+│   ├── JmsAccountClient              -- JMS request/reply impl of AccountClient
+│   ├── CurrencyClient                -- Currency Service contract
+│   ├── JmsCurrencyClient             -- JMS request/reply impl of CurrencyClient
 │   └── dto/                          -- DTOs for external service responses
+├── messaging/
+│   └── AuditLogMessageProducer       -- Publishes audit events to Artemis
 ├── mappers/
 │   ├── TransactionMapper             -- MapStruct
 │   └── ScheduledPaymentMapper
@@ -178,17 +186,28 @@ A background job (`@Scheduled`) runs periodically (configured via cron) to proce
 
 ## Tests
 
-Extensive test suite covering all layers using Mockito.
+Test suite covers every layer with a mix of Mockito unit tests, Spring Data JPA slice tests, and a full Spring Boot integration test.
 
 | Layer | Type | Count | Description |
 |-------|------|------|-------------|
-| Service | Unit | 15 | Covers business logic, currency conversion, scheduling logic, and edge cases |
-| Facade | Unit | 8 | Verifies orchestration and mapping |
-| Controller | Unit | 8 | Verifies HTTP endpoints and status codes |
+| Service | Unit (Mockito) | 16 | Business logic, currency conversion, scheduling, retry/failure handling |
+| Facade | Unit (Mockito) | 8 | Orchestration and entity-DTO mapping |
+| Controller | Unit (`@WebMvcTest`) | 8 | HTTP endpoints, status codes, validation |
+| Repository | `@DataJpaTest` | 7 | All custom finders on `TransactionRepository` and `ScheduledPaymentRepository` |
+| JMS Clients | Unit (Mockito) | 7 | `JmsAccountClient`, `JmsCurrencyClient` request/reply success and error paths |
+| Messaging | Unit (Mockito) | 2 | `AuditLogMessageProducer` JSON serialization and JMS dispatch |
+| Spring Context | `@SpringBootTest` | 1 | Application context loads with mocked external clients |
+| Integration | `@SpringBootTest` | 1 | End-to-end deposit flow: REST → Service → JPA → H2 |
+| **Total** | | **50** | |
 
-Run tests:
+Run unit tests:
 ```bash
 mvn test -pl transaction-service
+```
+
+Run unit + integration tests:
+```bash
+mvn verify -pl transaction-service
 ```
 
 ## Configuration
@@ -198,7 +217,57 @@ mvn test -pl transaction-service
 | Property | Value | Purpose |
 |----------|-------|---------|
 | `server.port` | `8082` | HTTP port |
-| `services.account.url` | `http://localhost:8081...` | Account Service location |
-| `services.currency.url` | `http://localhost:8083...` | Currency Service location |
+| `account.queue.name` | `account.operations.queue` | JMS queue for account operations (request/reply) |
+| `currency.queue.operations` | `currency.operations.queue` | JMS queue for currency operations (request/reply) |
+| `audit.queue.name` | `audit.logs.queue` | JMS queue for audit log events |
+| `app.jms.request-timeout-ms` | `5000` | Reply timeout for synchronous JMS calls |
 | `app.scheduled-payments.cron` | `0 0 10 * * *` | Cron expression for payment job (default: daily 10 AM) |
+
+## JMS Integrations (Artemis)
+
+`transaction-service` is a pure JMS client — it talks to other services exclusively through Artemis. The shared `JmsTemplate` is configured with `sessionTransacted = true` in `config/JmsConfig.java`, so each outgoing send participates in the calling `@Transactional` boundary.
+
+| Integration | Direction | Queue | Pattern | Implementation |
+|-------------|-----------|-------|---------|----------------|
+| Audit | one-way send | `audit.queue.name` (default `audit.logs.queue`) | fire-and-forget | `messaging/AuditLogMessageProducer.java` |
+| Account ops | request/reply | `account.queue.name` (default `account.operations.queue`) | `JmsTemplate.sendAndReceive` (auto `JMSReplyTo`) | `integration/JmsAccountClient.java` |
+| Currency ops | request/reply | `currency.queue.operations` (default `currency.operations.queue`) | `JmsTemplate.sendAndReceive` (auto `JMSReplyTo`) | `integration/JmsCurrencyClient.java` |
+
+Broker connection: `spring.artemis.mode`, `spring.artemis.broker-url`, `spring.artemis.user`, `spring.artemis.password` — all environment-overridable.
+
+### Audit message payload (JSON)
+
+```json
+{
+  "entity_type": "TRANSACTION",
+  "entity_id": 123,
+  "action": "TRANSFER",
+  "performed_by": "system",
+  "details": "{\"amount\":100.00,\"currency\":\"CZK\",\"sourceAccountId\":1,\"destinationAccountId\":2}"
+}
+```
+
+### Account ops request/response (JSON)
+
+Request:
+```json
+{ "operation": "DEBIT", "account_id": 1, "amount": 100.00 }
+```
+Response:
+```json
+{ "success": true, "account_id": 1, "status": "ACTIVE", "currency_code": "CZK", "balance": 900.00 }
+```
+
+### Currency ops request/response (JSON)
+
+Request:
+```json
+{ "operation": "GET_EXCHANGE_RATE", "from_currency_code": "CZK", "to_currency_code": "EUR" }
+```
+Response:
+```json
+{ "success": true, "operation": "GET_EXCHANGE_RATE", "from_currency_code": "CZK", "to_currency_code": "EUR", "rate": 0.04 }
+```
+
+Failed remote operations return `{"success": false, "error_message": "..."}` and surface on the caller as `IllegalStateException`.
 

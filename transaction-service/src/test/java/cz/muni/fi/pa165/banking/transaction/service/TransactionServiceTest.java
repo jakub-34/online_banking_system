@@ -4,11 +4,12 @@ import cz.muni.fi.pa165.banking.transaction.data.enums.TransactionType;
 import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
 import cz.muni.fi.pa165.banking.transaction.data.repository.TransactionRepository;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
-import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
 import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
+import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,7 +39,10 @@ class TransactionServiceTest {
     private CurrencyClient currencyClient;
 
     @Mock
-    private AuditClient auditClient;
+    private AuditLogMessageProducer auditLogMessageProducer;
+
+    @Mock
+    private ObjectMapper objectMapper;
 
     @InjectMocks
     private TransactionService transactionService;
@@ -53,7 +57,7 @@ class TransactionServiceTest {
     }
 
     @Test
-    void createDeposit_success() throws Exception {
+    void createDeposit_success() {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
             Transaction t = i.getArgument(0);
@@ -69,11 +73,11 @@ class TransactionServiceTest {
         assertEquals("CZK", result.getCurrency());
         verify(accountClient).credit(1L, new BigDecimal("200"));
         verify(transactionRepository).save(any(Transaction.class));
-        verify(auditClient).logAudit(any(AuditLogDto.class));
+        verify(auditLogMessageProducer).sendAuditLog(any(AuditLogDto.class));
     }
 
     @Test
-    void createWithdraw_success() throws Exception {
+    void createWithdraw_success() {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
             Transaction t = i.getArgument(0);
@@ -88,11 +92,11 @@ class TransactionServiceTest {
         assertEquals(new BigDecimal("200"), result.getAmount());
         verify(accountClient).debit(1L, new BigDecimal("200"));
         verify(transactionRepository).save(any(Transaction.class));
-        verify(auditClient).logAudit(any(AuditLogDto.class));
+        verify(auditLogMessageProducer).sendAuditLog(any(AuditLogDto.class));
     }
 
     @Test
-    void createTransfer_sameCurrency_success() throws Exception {
+    void createTransfer_sameCurrency_success() {
         when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
         when(accountClient.getAccount(2L)).thenReturn(destAccount);
         when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> i.getArguments()[0]);
@@ -106,11 +110,11 @@ class TransactionServiceTest {
         
         verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
         verify(accountClient).credit(2L, TestDataFactory.AMOUNT_100);
-        verify(auditClient).logAudit(any(AuditLogDto.class));
+        verify(auditLogMessageProducer).sendAuditLog(any(AuditLogDto.class));
     }
     
     @Test
-    void createTransfer_diffCurrency_success() throws Exception {
+    void createTransfer_diffCurrency_success() {
         destAccount.setCurrencyCode("EUR");
         BigDecimal exchangeRate = new BigDecimal("0.04"); 
         BigDecimal convertedAmount = TestDataFactory.AMOUNT_100.multiply(exchangeRate);
@@ -124,12 +128,21 @@ class TransactionServiceTest {
 
         assertEquals(TransactionType.TRANSFER, result.getType());
         assertEquals(TestDataFactory.AMOUNT_100, result.getAmount());
-        assertTrue(result.getConvertedAmount().compareTo(convertedAmount) == 0);
+        assertEquals(0, result.getConvertedAmount().compareTo(convertedAmount));
         assertEquals(exchangeRate, result.getExchangeRate());
         
         verify(accountClient).debit(1L, TestDataFactory.AMOUNT_100);
         verify(accountClient).credit(2L, convertedAmount);
-        verify(auditClient).logAudit(any(AuditLogDto.class));
+        verify(auditLogMessageProducer).sendAuditLog(any(AuditLogDto.class));
+    }
+
+    @Test
+    void createTransfer_sameSourceAndDestination_throwsException() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> transactionService.createTransfer(1L, 1L, TestDataFactory.AMOUNT_100));
+
+        assertEquals("Source and destination accounts must be different", ex.getMessage());
+        verifyNoInteractions(accountClient, currencyClient, transactionRepository, auditLogMessageProducer);
     }
 
     @Test
@@ -158,8 +171,8 @@ class TransactionServiceTest {
         t2.setId(99L);
         t2.setTimestamp(java.time.LocalDateTime.now().minusDays(1)); // Older
 
-        when(transactionRepository.findBySourceAccountId(1L)).thenReturn(List.of());
-        when(transactionRepository.findByDestinationAccountId(1L)).thenReturn(List.of(t1, t2));
+        when(transactionRepository.findBySourceAccountIdOrderByTimestampDesc(1L)).thenReturn(List.of());
+        when(transactionRepository.findByDestinationAccountIdOrderByTimestampDesc(1L)).thenReturn(List.of(t1, t2));
 
         List<Transaction> result = transactionService.getTransactionsForAccount(1L);
 
@@ -170,8 +183,8 @@ class TransactionServiceTest {
     
     @Test
     void getTransactionsForAccount_empty_returnsEmptyList() {
-        when(transactionRepository.findBySourceAccountId(1L)).thenReturn(Collections.emptyList());
-        when(transactionRepository.findByDestinationAccountId(1L)).thenReturn(Collections.emptyList());
+        when(transactionRepository.findBySourceAccountIdOrderByTimestampDesc(1L)).thenReturn(Collections.emptyList());
+        when(transactionRepository.findByDestinationAccountIdOrderByTimestampDesc(1L)).thenReturn(Collections.emptyList());
 
         List<Transaction> result = transactionService.getTransactionsForAccount(1L);
 

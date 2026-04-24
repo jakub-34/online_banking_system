@@ -8,7 +8,6 @@ import cz.muni.fi.pa165.banking.transaction.data.enums.TransactionType;
 import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
-import cz.muni.fi.pa165.banking.transaction.integration.dto.ExchangeRateDto;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -34,14 +33,6 @@ public class TestDataFactory {
         account.setBalance(balance);
         account.setStatus(status);
         return account;
-    }
-
-    public static ExchangeRateDto createExchangeRateDto(String from, String to, BigDecimal rate) {
-        ExchangeRateDto dto = new ExchangeRateDto();
-        dto.setFromCurrencyCode(from);
-        dto.setToCurrencyCode(to);
-        dto.setRate(rate);
-        return dto;
     }
 
     // Entity Factories

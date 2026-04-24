@@ -2,23 +2,44 @@ package cz.muni.fi.pa165.banking.transaction.data.model;
 
 import cz.muni.fi.pa165.banking.transaction.data.enums.Recurrence;
 import cz.muni.fi.pa165.banking.transaction.data.enums.ScheduledPaymentStatus;
+import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Objects;
 
+@Entity
+@Table(name = "scheduled_payments")
 public class ScheduledPayment {
 
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     private Long sourceAccountId;
     private Long destinationAccountId;
+
+    @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private Recurrence recurrence;
+
+    @Column(nullable = false)
     private LocalDate nextExecutionDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private ScheduledPaymentStatus status;
+
+    @Column(nullable = false)
     private LocalDateTime createdAt;
+
     private LocalDateTime lastExecutedAt;
+
+    @Column(nullable = false)
     private int failureCount;
 
     public ScheduledPayment() {

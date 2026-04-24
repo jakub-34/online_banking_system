@@ -12,7 +12,7 @@ The system is built as a set of 4 independent Spring Boot microservices, each pa
 - **Framework**: Spring Boot 4.0.3
 - **Build**: Apache Maven (multi-module)
 - **Mapping**: MapStruct 1.6.3
-- **Testing**: JUnit 5, Mockito, AssertJ, WireMock
+- **Testing**: JUnit 5, Mockito, AssertJ
 - **Database**: H2 (in-memory for development/testing)
 - **Messaging**: Apache ActiveMQ Artemis (JMS)
 - **Containerization**: Docker / Docker Compose
@@ -58,12 +58,19 @@ mvn clean package -DskipTests
 docker-compose up --build
 ```
 
-The compose setup currently starts:
+The compose setup starts:
 - `artemis`
 - `account-service`
 - `currency-service`
+- `transaction-service`
+- `audit-service`
 
-The Artemis web console is accessible at `http://localhost:8161` (credentials: `artemis`/`artemis`). To verify async messaging, make some REST requests and check **Queues** → `audit.logs.queue` in the console — you will see the produced audit messages.
+The Artemis web console is accessible at `http://localhost:8161` (credentials: `artemis`/`artemis`).
+
+To verify async messaging end-to-end:
+1. create any transaction via `transaction-service` REST API,
+2. open Artemis console and inspect queue `audit.logs.queue`,
+3. verify that `audit-service` consumed and persisted the message (e.g., through its REST endpoints).
 
 ## Microservices
 
@@ -118,17 +125,25 @@ Records all significant actions across the system for compliance and monitoring.
 
 | From | To | Method | Purpose |
 |------|----|--------|---------|
-| Transaction Service | Account Service | REST | Verify account status, check/update balances |
 | Transaction Service | Account Service | **JMS (Artemis)** | Request-reply for account lookups, credit, and debit operations |
-| Transaction Service | Currency Service | REST | Get exchange rates for cross-currency transfers |
-| Transaction Service | Audit Service | REST | Log transaction events |
+| Transaction Service | Currency Service | **JMS (Artemis)** | Request-reply for exchange rates on cross-currency transfers |
+| Transaction Service | Audit Service | **JMS (Artemis)** | Asynchronous audit log delivery from transaction events |
 | Account Service | Audit Service | **JMS (Artemis)** | Log account and customer events asynchronously |
 
-Synchronous communication uses Spring's `RestClient`. Asynchronous communication uses JMS via Apache ActiveMQ Artemis:
-- The account-service produces JSON messages to the `audit.logs.queue` queue, which the audit-service consumes with a `@JmsListener` and persists to the database.
+All inter-service communication uses JMS via Apache ActiveMQ Artemis:
 - The account-service exposes a JMS request-reply listener on `account.operations.queue` supporting `GET_ACCOUNT`, `CREDIT`, and `DEBIT` operations, used by the transaction-service.
+- The currency-service exposes a JMS request-reply listener on `currency.operations.queue` supporting `GET_EXCHANGE_RATE` and `CONVERT_AMOUNT` operations, used by the transaction-service.
+- The transaction-service and account-service produce JSON audit messages to `audit.logs.queue` after successful local processing; the audit-service consumes them with a `@JmsListener` and persists to the database.
 
 Both sides implement local transactions to preserve data consistency.
+
+### JMS Configuration Notes (`transaction-service`)
+
+- `spring.artemis.*` values are environment-overridable (compose sets broker host to `artemis`).
+- Queue names are configurable via `ACCOUNT_QUEUE_NAME`, `CURRENCY_QUEUE_OPERATIONS`, and `AUDIT_QUEUE_NAME`.
+- Producer/request-reply behavior is configurable via:
+  - `APP_JMS_REQUEST_TIMEOUT_MS`
+  - `APP_JMS_DELIVERY_PERSISTENT`
 
 ## Use Case Diagram
 

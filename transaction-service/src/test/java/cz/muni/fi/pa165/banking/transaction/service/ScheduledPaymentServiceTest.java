@@ -5,7 +5,8 @@ import cz.muni.fi.pa165.banking.transaction.data.enums.ScheduledPaymentStatus;
 import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepository;
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
-import cz.muni.fi.pa165.banking.transaction.integration.AuditClient;
+import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
+import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,7 +35,7 @@ class ScheduledPaymentServiceTest {
     private AccountClient accountClient;
 
     @Mock
-    private AuditClient auditClient;
+    private AuditLogMessageProducer auditLogMessageProducer;
 
     @InjectMocks
     private ScheduledPaymentService scheduledPaymentService;
@@ -45,7 +46,11 @@ class ScheduledPaymentServiceTest {
         payment.setId(null);
         payment.setStatus(null); // Clear defaults
         payment.setNextExecutionDate(null);
+        AccountDto sourceAccount = TestDataFactory.createAccountDto(1L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
+        AccountDto destinationAccount = TestDataFactory.createAccountDto(2L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
 
+        when(accountClient.getAccount(payment.getSourceAccountId())).thenReturn(sourceAccount);
+        when(accountClient.getAccount(payment.getDestinationAccountId())).thenReturn(destinationAccount);
         when(scheduledPaymentRepository.save(any())).thenAnswer(i -> i.getArguments()[0]);
 
         ScheduledPayment result = scheduledPaymentService.createScheduledPayment(payment);
@@ -53,13 +58,20 @@ class ScheduledPaymentServiceTest {
         assertEquals(ScheduledPaymentStatus.ACTIVE, result.getStatus());
         assertNotNull(result.getCreatedAt());
         assertNotNull(result.getNextExecutionDate());
+        verify(accountClient).getAccount(payment.getSourceAccountId());
+        verify(accountClient).getAccount(payment.getDestinationAccountId());
+        verify(auditLogMessageProducer).sendAuditLog(any());
     }
 
     @Test
     void createScheduledPayment_pastDate_correctedToToday() {
         ScheduledPayment payment = TestDataFactory.createScheduledPayment();
         payment.setNextExecutionDate(LocalDate.now().minusDays(5)); // Past date
+        AccountDto sourceAccount = TestDataFactory.createAccountDto(1L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
+        AccountDto destinationAccount = TestDataFactory.createAccountDto(2L, "CZK", TestDataFactory.AMOUNT_1000, "ACTIVE");
 
+        when(accountClient.getAccount(payment.getSourceAccountId())).thenReturn(sourceAccount);
+        when(accountClient.getAccount(payment.getDestinationAccountId())).thenReturn(destinationAccount);
         when(scheduledPaymentRepository.save(any())).thenAnswer(i -> i.getArguments()[0]);
 
         ScheduledPayment result = scheduledPaymentService.createScheduledPayment(payment);
@@ -83,7 +95,8 @@ class ScheduledPaymentServiceTest {
         payment.setRecurrence(Recurrence.DAILY);
         payment.setNextExecutionDate(LocalDate.now()); // Due today
 
-        when(scheduledPaymentRepository.findAll()).thenReturn(List.of(payment));
+        when(scheduledPaymentRepository.findByStatusAndNextExecutionDateLessThanEqual(ScheduledPaymentStatus.ACTIVE, LocalDate.now()))
+                .thenReturn(List.of(payment));
         when(accountClient.isActive(payment.getSourceAccountId())).thenReturn(true);
         when(scheduledPaymentRepository.save(any())).thenAnswer(i -> i.getArguments()[0]);
 
@@ -101,7 +114,8 @@ class ScheduledPaymentServiceTest {
         ScheduledPayment payment = TestDataFactory.createScheduledPayment();
         payment.setNextExecutionDate(LocalDate.now());
 
-        when(scheduledPaymentRepository.findAll()).thenReturn(List.of(payment));
+        when(scheduledPaymentRepository.findByStatusAndNextExecutionDateLessThanEqual(ScheduledPaymentStatus.ACTIVE, LocalDate.now()))
+                .thenReturn(List.of(payment));
         when(accountClient.isActive(payment.getSourceAccountId())).thenReturn(false);
 
         scheduledPaymentService.executeDuePayments();
@@ -117,7 +131,8 @@ class ScheduledPaymentServiceTest {
         payment.setNextExecutionDate(LocalDate.now());
         payment.setFailureCount(2); // Already failed twice
 
-        when(scheduledPaymentRepository.findAll()).thenReturn(List.of(payment));
+        when(scheduledPaymentRepository.findByStatusAndNextExecutionDateLessThanEqual(ScheduledPaymentStatus.ACTIVE, LocalDate.now()))
+                .thenReturn(List.of(payment));
         when(accountClient.isActive(payment.getSourceAccountId())).thenReturn(true);
         // Simulate failure in transaction creation
         doThrow(new RuntimeException("Payment failed")).when(transactionService).createTransfer(any(), any(), any());
@@ -127,6 +142,7 @@ class ScheduledPaymentServiceTest {
         assertEquals(3, payment.getFailureCount());
         assertEquals(ScheduledPaymentStatus.FAILED, payment.getStatus());
         verify(scheduledPaymentRepository).save(payment);
+        verify(auditLogMessageProducer).sendAuditLog(any());
     }
     
     @Test
@@ -135,7 +151,8 @@ class ScheduledPaymentServiceTest {
         payment.setRecurrence(Recurrence.WEEKLY);
         payment.setNextExecutionDate(LocalDate.now());
 
-        when(scheduledPaymentRepository.findAll()).thenReturn(List.of(payment));
+        when(scheduledPaymentRepository.findByStatusAndNextExecutionDateLessThanEqual(ScheduledPaymentStatus.ACTIVE, LocalDate.now()))
+                .thenReturn(List.of(payment));
         when(accountClient.isActive(payment.getSourceAccountId())).thenReturn(true);
 
         scheduledPaymentService.executeDuePayments();
