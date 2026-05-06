@@ -10,7 +10,7 @@ spring:
       ddl-auto: validate
     show-sql: false
   liquibase:
-    contexts: seed
+    contexts: schema
   autoconfigure:
     exclude:
       - org.springframework.boot.artemis.autoconfigure.ArtemisAutoConfiguration

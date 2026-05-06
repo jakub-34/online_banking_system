@@ -25,7 +25,7 @@
             <column name="timestamp" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
-            <column name="details" type="CLOB"/>
+            <column name="details" type="VARCHAR(1000000)"/>
         </createTable>
 
         <createIndex tableName="audit_logs" indexName="idx_audit_logs_entity">
@@ -58,7 +58,7 @@
             <column name="created_at" type="TIMESTAMP">
                 <constraints nullable="false"/>
             </column>
-            <column name="description" type="CLOB"/>
+            <column name="description" type="VARCHAR(1000000)"/>
         </createTable>
 
         <createIndex tableName="alerts" indexName="idx_alerts_status">
