@@ -1,0 +1,168 @@
+"""
+Showcase scenario for the PA165 banking system.
+
+Three user behaviours:
+  - Onboarder:  creates customers (high write rate). Drives `account_customers_created`.
+  - DailyUser:  reads customers, opens accounts, performs credit/debit cycles.
+  - Auditor:    polls the audit-service for logs.
+
+The OAuth2 access token is read from the BANKING_TOKEN env var. Obtain a token
+via the seminar OAuth2 client (client_id=d57b3a8f-...; scopes test_read test_write)
+and export it before running:
+
+    export BANKING_TOKEN=eyJ...
+    locust -f showcase/locustfile.py --host http://localhost:8081 --headless -u 30 -r 5 -t 2m
+
+While the run is in progress, watch the Grafana dashboard at
+http://localhost:3000/d/banking-overview to see the rates climb.
+
+Expected outcome with -u 30 over 2 minutes:
+  * /customers POST p95 < 250 ms
+  * Several hundred new customers and accounts in the seed DB
+  * Audit log count climbs steadily as account-service forwards events
+  * No 5xx responses; 401/403 indicate a missing/insufficient token
+"""
+
+import os
+import random
+import string
+import uuid
+from typing import Any
+
+from locust import HttpUser, between, events, task
+
+ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
+AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
+TOKEN = os.environ.get("BANKING_TOKEN", "")
+
+CZECH_FIRST_NAMES = ["Adam", "Eva", "Martin", "Petra", "Tomas", "Lucia", "Jan", "Hana", "Pavel", "Klara"]
+CZECH_LAST_NAMES = ["Novak", "Svoboda", "Horak", "Kovac", "Dvorak", "Polak", "Mares", "Vesely", "Bartos", "Cerny"]
+
+
+def auth_headers() -> dict[str, str]:
+    if not TOKEN:
+        raise RuntimeError(
+            "BANKING_TOKEN env var is empty. Obtain a JWT from the seminar OAuth2 "
+            "client (scopes: test_read test_write) and export it before running locust."
+        )
+    return {"Authorization": f"Bearer {TOKEN}"}
+
+
+def random_customer_payload() -> dict[str, Any]:
+    suffix = "".join(random.choices(string.ascii_lowercase + string.digits, k=6))
+    return {
+        "first_name": random.choice(CZECH_FIRST_NAMES),
+        "last_name": random.choice(CZECH_LAST_NAMES),
+        "email": f"user.{suffix}@example.cz",
+        "preferred_currency": random.choice(["CZK", "EUR"]),
+    }
+
+
+@events.test_start.add_listener
+def on_test_start(environment, **kwargs):
+    if not TOKEN:
+        environment.runner.quit()
+        raise RuntimeError("BANKING_TOKEN must be set; aborting locust run.")
+
+
+class Onboarder(HttpUser):
+    """Heavy write workload: creates customers and accounts."""
+    weight = 1
+    wait_time = between(0.5, 1.5)
+    host = ACCOUNT_HOST
+
+    @task
+    def create_customer(self):
+        with self.client.post(
+            "/api/v1/customers",
+            json=random_customer_payload(),
+            headers=auth_headers(),
+            catch_response=True,
+            name="POST /customers",
+        ) as response:
+            if response.status_code not in (200, 201):
+                response.failure(f"unexpected status {response.status_code}")
+
+
+class DailyUser(HttpUser):
+    """Mixed read/write: browse customers, open accounts, credit and debit."""
+    weight = 3
+    wait_time = between(1, 3)
+    host = ACCOUNT_HOST
+    customer_ids: list[int] = []
+
+    @task(3)
+    def list_customers(self):
+        with self.client.get(
+            "/api/v1/customers",
+            headers=auth_headers(),
+            catch_response=True,
+            name="GET /customers",
+        ) as response:
+            if response.status_code == 200:
+                ids = [c.get("id") for c in response.json() if isinstance(c, dict) and c.get("id")]
+                if ids:
+                    DailyUser.customer_ids = ids[:50]
+            elif response.status_code not in (200, 304):
+                response.failure(f"unexpected status {response.status_code}")
+
+    @task(2)
+    def open_account(self):
+        if not DailyUser.customer_ids:
+            return
+        payload = {
+            "customer_id": random.choice(DailyUser.customer_ids),
+            "currency_code": random.choice(["CZK", "EUR", "USD"]),
+        }
+        self.client.post(
+            "/api/v1/accounts",
+            json=payload,
+            headers=auth_headers(),
+            name="POST /accounts",
+        )
+
+    @task(4)
+    def credit_then_debit(self):
+        if not DailyUser.customer_ids:
+            return
+        customer_id = random.choice(DailyUser.customer_ids)
+        accounts_response = self.client.get(
+            f"/api/v1/accounts?customerId={customer_id}",
+            headers=auth_headers(),
+            name="GET /accounts?customerId",
+        )
+        if accounts_response.status_code != 200:
+            return
+        accounts = accounts_response.json()
+        active = [a for a in accounts if a.get("status") == "ACTIVE"]
+        if not active:
+            return
+        account = random.choice(active)
+        amount = round(random.uniform(10, 500), 2)
+        self.client.put(
+            f"/api/v1/accounts/{account['id']}/credit",
+            json={"amount": amount},
+            headers=auth_headers(),
+            name="PUT /accounts/{id}/credit",
+        )
+        self.client.put(
+            f"/api/v1/accounts/{account['id']}/debit",
+            json={"amount": round(amount / 2, 2)},
+            headers=auth_headers(),
+            name="PUT /accounts/{id}/debit",
+        )
+
+
+class Auditor(HttpUser):
+    """Read-only audit log polling against audit-service."""
+    weight = 1
+    wait_time = between(2, 5)
+    host = AUDIT_HOST
+
+    @task
+    def poll_audit_logs(self):
+        self.client.get(
+            "/api/v1/audit-logs",
+            headers=auth_headers(),
+            name="GET /audit-logs",
+        )
