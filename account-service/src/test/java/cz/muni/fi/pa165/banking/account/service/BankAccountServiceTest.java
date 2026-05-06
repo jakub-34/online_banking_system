@@ -6,6 +6,7 @@ import cz.muni.fi.pa165.banking.account.data.model.Customer;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
 import cz.muni.fi.pa165.banking.account.exceptions.InsufficientFundsException;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.account.metrics.AccountMetricsService;
 import cz.muni.fi.pa165.banking.account.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +27,9 @@ class BankAccountServiceTest {
 
     @Mock
     private BankAccountRepository bankAccountRepository;
+
+    @Mock
+    private AccountMetricsService metrics;
 
     @InjectMocks
     private BankAccountService bankAccountService;
