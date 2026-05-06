@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.audit.metrics.AuditMetricsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +28,9 @@ class AuditLogServiceTest {
 
     @Mock
     private AlertEngineService alertEngineService;
+
+    @Mock
+    private AuditMetricsService auditMetricsService;
 
     @InjectMocks
     private AuditLogService auditLogService;
