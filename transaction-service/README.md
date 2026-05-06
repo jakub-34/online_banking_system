@@ -216,7 +216,7 @@ cz.muni.fi.pa165.banking.transaction
 #### Deposit / Withdraw
 ```json
 {
-  "accountId": 1,
+  "account_id": 1,
   "amount": 500.00
 }
 ```
@@ -224,8 +224,8 @@ cz.muni.fi.pa165.banking.transaction
 #### Transfer
 ```json
 {
-  "sourceAccountId": 1,
-  "destinationAccountId": 2,
+  "source_account_id": 1,
+  "destination_account_id": 2,
   "amount": 100.00
 }
 ```
@@ -234,11 +234,11 @@ cz.muni.fi.pa165.banking.transaction
 #### Create Scheduled Payment
 ```json
 {
-  "sourceAccountId": 1,
-  "destinationAccountId": 2,
+  "source_account_id": 1,
+  "destination_account_id": 2,
   "amount": 50.00,
   "recurrence": "MONTHLY",
-  "startDate": "2024-01-01"
+  "start_date": "2026-06-01"
 }
 ```
 

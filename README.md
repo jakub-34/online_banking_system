@@ -114,6 +114,15 @@ Handles all financial operations — deposits, withdrawals, and transfers betwee
 - Payments linked to frozen accounts are automatically skipped during execution
 - All transaction and scheduled payment events are logged to the Audit Service
 
+**M3 additions**:
+- OAuth2 Resource Server (JWT) — `test_read` for GETs, `test_write` for mutations and admin endpoints
+- Liquibase schema + 8 transactions / 4 scheduled payments seeded with realistic data, account ids aligned to the account-service seed (1..10)
+- Domain Prometheus metrics (`transaction_deposits`, `transaction_withdrawals`, `transaction_transfers`, `transaction_failures`, `transaction_scheduled_payments_*`, gauges for live row counts)
+- Runtime admin endpoints `POST /admin/seed`, `DELETE /admin/data` for showcase resets
+- 56 tests (48 unit + 8 integration), including a 401/403/200 OAuth2 scope matrix and a full REST → JPA flow against H2
+
+See [`transaction-service/README.md`](transaction-service/README.md) for full details.
+
 ### Currency Service
 
 Maintains supported currencies and their exchange rates. Provides conversion calculations used by the Transaction Service for cross-currency transfers.
@@ -177,23 +186,25 @@ docker compose up --build
 | `http://localhost:8082/api/v1`   | transaction-service |
 | `http://localhost:8083/api/v1`   | currency-service |
 | `http://localhost:8084/api/v1`   | audit-service |
-| `http://localhost:9090/targets`  | Prometheus — scrape targets (account-service should be UP) |
+| `http://localhost:9090/targets`  | Prometheus — scrape targets (account-service and transaction-service UP) |
 | `http://localhost:3000/d/banking-overview` | Grafana — preloaded "Banking — Overview" dashboard (anonymous viewer enabled) |
 
-> **Current state of the team's M3 work:** account-service (this branch) has the
-> full M3 stack — OAuth2 + Liquibase + Actuator/Prometheus + custom domain
-> metrics. The other three services have not yet merged their M3 changes, so
-> their actuator endpoints don't exist yet and they appear **DOWN** on the
-> Prometheus targets page; their Grafana panels show "No data". This is
-> expected and will resolve as teammates merge their M3 PRs. The cross-cutting
-> infra (docker-compose, monitoring/, showcase/, .gitlab-ci.yml) is in place
-> for them to plug into.
+> **Current state of the team's M3 work:** account-service and
+> transaction-service have the full M3 stack — OAuth2 + Liquibase +
+> Actuator/Prometheus + custom domain metrics. currency-service and
+> audit-service have not yet merged their M3 changes, so their actuator
+> endpoints don't exist yet and they appear **DOWN** on the Prometheus
+> targets page; their Grafana panels show "No data". This is expected
+> and will resolve as teammates merge their M3 PRs. The cross-cutting
+> infra (docker-compose, monitoring/, showcase/, .gitlab-ci.yml) is in
+> place for them to plug into.
 
-account-service endpoints are protected by OAuth2 Resource Server (JWT) against
-the MUNI identity provider at `https://id.muni.cz/oidc/`. Two scopes:
-`test_read` for GETs, `test_write` for state-changing operations and admin
-endpoints. The custom `JwtDecoder` in `SecurityConfig` accepts RFC 9068
-`at+jwt` tokens (the type MUNI's IdP issues).
+account-service and transaction-service endpoints are protected by OAuth2
+Resource Server (JWT) against the MUNI identity provider at
+`https://id.muni.cz/oidc/`. Two scopes: `test_read` for GETs, `test_write`
+for state-changing operations and admin endpoints. The custom `JwtDecoder`
+in each service's `SecurityConfig` accepts RFC 9068 `at+jwt` tokens (the
+type MUNI's IdP issues).
 
 **Obtain a token** via the seminar OAuth2 client
 (`gitlab.fi.muni.cz/pa165/seminar-security`, the `confidential-client`
@@ -209,18 +220,21 @@ module on port 8080):
 5. In the seminar `confidential-client` terminal log, find the line
    `MainController : access token value: eyJ…` and copy the JWT.
 6. Pass it as `Authorization: Bearer <token>` on requests to any
-   account-service endpoint. The token is valid for ~1 hour.
+   account-service or transaction-service endpoint. The token is valid for
+   ~1 hour.
 
-See `account-service/README.md` for the full scope matrix and `curl`
-examples.
+See [`account-service/README.md`](account-service/README.md) and
+[`transaction-service/README.md`](transaction-service/README.md) for each
+service's full scope matrix and `curl` examples.
 
 ## Showcase scenario
 
 A Locust load scenario at `showcase/locustfile.py` exercises the system as
-three user populations (onboarder, daily user, auditor). It produces live
-traffic that is visible on the Grafana dashboard. See
+four user populations (`Onboarder`, `DailyUser`, `Trader`, `Auditor`). It
+produces live traffic that is visible on the Grafana dashboard. See
 [`showcase/README.md`](showcase/README.md) for prerequisites and run
-instructions; expected outcome is hundreds of new customers/accounts and a
+instructions; expected outcome is hundreds of new customers/accounts,
+deposits/withdrawals/transfers landing on transaction-service, and a
 steady climb in audit log count over a 2-minute run with `-u 30` users.
 
 ## Use Case Diagram
