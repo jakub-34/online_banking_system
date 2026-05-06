@@ -33,9 +33,17 @@ metrics for the Grafana dashboard at `http://localhost:3000/d/banking-overview`.
 ```bash
 export BANKING_TOKEN=eyJhbGciOi...   # seminar JWT with test_read + test_write
 locust -f showcase/locustfile.py \
-       --host http://localhost:8081 \
        --headless -u 30 -r 5 -t 2m
 ```
+
+> **Do not pass `--host`.** Locust's `--host` CLI flag overrides the per-class
+> `host` attribute and would funnel every Trader/Auditor request to whatever
+> URL you pass (typically `:8081`, account-service). Each user class in this
+> scenario already sets its own host (`ACCOUNT_HOST`/`TRANSACTION_HOST`/
+> `AUDIT_HOST`), and each task uses absolute URLs as a belt-and-braces
+> safeguard. To redirect a service (e.g. point at a remote stack), use env
+> vars instead: `$env:TRANSACTION_HOST = "http://other-host:8082"` before
+> launching locust.
 
 `-u 30` ramps up to 30 concurrent users at 5 users/sec for 2 minutes. While the
 run is in progress, open the Grafana dashboard — you should see HTTP request
@@ -46,13 +54,6 @@ transaction counters (`transaction_deposits_total`,
 audit-service M3 lands, `audit_logs_current` will also rise as audit events
 are forwarded.
 
-> **Note on `--host`:** the flag sets the default base URL for `HttpUser`
-> classes that don't override `host`. Every class in this scenario sets its
-> own host (`ACCOUNT_HOST`, `TRANSACTION_HOST`, `AUDIT_HOST`), so the CLI
-> value above is effectively ignored — `Trader` requests still hit
-> transaction-service on `:8082`. The flag is kept because Locust requires
-> *some* host to be configured. To override, use environment variables:
-> `TRANSACTION_HOST=http://localhost:8082` etc.
 
 ## Expected outcome
 

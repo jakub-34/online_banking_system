@@ -11,6 +11,15 @@ spring:
     driverClassName: org.h2.Driver
     username: sa
     password: password
+    hikari:
+      # Each @Transactional request here holds a JDBC connection across the
+      # JMS roundtrip to account-service (deposit/withdraw/transfer all do
+      # this). Defaults of 10 connections + 30s queue timeout starve under
+      # the showcase Locust load and cascade into 500s for the rest of the
+      # run. Bump the pool size and fail-fast on contention.
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:50}
+      minimum-idle: ${HIKARI_MIN_IDLE:10}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT_MS:5000}
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:

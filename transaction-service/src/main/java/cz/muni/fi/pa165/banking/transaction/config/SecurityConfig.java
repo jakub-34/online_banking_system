@@ -37,9 +37,15 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
+                // Stateless REST + Bearer tokens: no session means no CSRF surface.
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(authorize -> authorize
+                        // Swagger UI, OpenAPI spec, and selected actuator endpoints are public.
+                        // /actuator/prometheus is open so Prometheus can scrape without a Bearer
+                        // token; acceptable for the school project since the metric values do
+                        // not leak sensitive data and the endpoint is reachable only inside the
+                        // docker-compose network.
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

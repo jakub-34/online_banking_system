@@ -68,14 +68,37 @@ class ScheduledPaymentFacadeTest {
         ScheduledPaymentBasicViewDto basicDto = new ScheduledPaymentBasicViewDto();
         List<ScheduledPayment> payments = List.of(payment);
         List<ScheduledPaymentBasicViewDto> basicDtos = List.of(basicDto);
-        
+
         when(scheduledPaymentService.findByAccountId(1L)).thenReturn(payments);
         when(scheduledPaymentMapper.mapToBasicDtoList(payments)).thenReturn(basicDtos);
-        
+
         List<ScheduledPaymentBasicViewDto> result = scheduledPaymentFacade.findByAccountId(1L);
-        
+
         assertEquals(1, result.size());
         assertEquals(basicDto, result.get(0));
+    }
+
+    @Test
+    void findByAccountId_empty_returnsEmptyList() {
+        when(scheduledPaymentService.findByAccountId(99L)).thenReturn(List.of());
+        when(scheduledPaymentMapper.mapToBasicDtoList(List.of())).thenReturn(List.of());
+
+        List<ScheduledPaymentBasicViewDto> result = scheduledPaymentFacade.findByAccountId(99L);
+
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void create_propagatesServiceException() {
+        ScheduledPaymentCreateDto dto = TestDataFactory.createScheduledPaymentCreateDto();
+        ScheduledPayment payment = TestDataFactory.createScheduledPayment();
+        when(scheduledPaymentMapper.mapToEntity(dto)).thenReturn(payment);
+        when(scheduledPaymentService.createScheduledPayment(payment))
+                .thenThrow(new IllegalStateException("Account inactive"));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> scheduledPaymentFacade.create(dto))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Account inactive");
     }
 }
 

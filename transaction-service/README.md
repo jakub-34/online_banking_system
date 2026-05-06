@@ -279,16 +279,20 @@ Test suite covers every layer with a mix of Mockito unit tests, Spring Data JPA 
 
 | Layer | Type | Count | Description |
 |-------|------|------|-------------|
-| Service | Unit (Mockito) | 16 | Business logic, currency conversion, scheduling, retry/failure handling |
-| Facade | Unit (Mockito) | 8 | Orchestration and entity-DTO mapping |
-| Controller | Unit (`@WebMvcTest`) | 8 | HTTP endpoints, status codes, validation |
-| Repository | `@DataJpaTest` | 7 | All custom finders on `TransactionRepository` and `ScheduledPaymentRepository` |
+| Service | Unit (Mockito) | 18 | Business logic, currency conversion, scheduling, retry/failure handling, metrics interactions |
+| Facade | Unit (Mockito) | 12 | Orchestration, entity-DTO mapping, error propagation |
+| Controller | Unit (Mockito) | 8 | Direct controller method invocation, status codes |
+| Controller | `@WebMvcTest` (M3) | 12 | Full MVC stack: serialization, request validation, error mapping |
+| Repository | `@DataJpaTest` | 13 | Custom finders + CRUD coverage on both repositories |
 | JMS Clients | Unit (Mockito) | 7 | `JmsAccountClient`, `JmsCurrencyClient` request/reply success and error paths |
-| Messaging | Unit (Mockito) | 2 | `AuditLogMessageProducer` JSON serialization and JMS dispatch |
+| Messaging | Unit (Mockito) | 4 | `AuditLogMessageProducer` JSON serialization, JMS dispatch, failure swallowing |
+| Metrics (M3) | Unit (`SimpleMeterRegistry`) | 5 | `TransactionMetricsService` counter/gauge wiring + increments |
+| Admin (M3) | `@SpringBootTest` + Unit | 6 | `AdminDataService` clear/reseed + `AdminDataController` delegation |
+| Exception handling (M3) | Unit | 7 | `CustomRestExceptionHandler` per-exception status + body mapping |
 | Spring Context | `@SpringBootTest` | 1 | Application context loads with mocked external clients |
 | Integration | `@SpringBootTest` | 1 | End-to-end deposit flow: REST → Service → JPA → H2 |
 | Integration (M3) | `@SpringBootTest` + `MockMvc` | 7 | OAuth2 401/403/200 scope matrix, public actuator endpoints |
-| **Total** | | **56** | |
+| **Total** | | **101** | |
 
 Run unit tests:
 ```bash
