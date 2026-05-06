@@ -7,6 +7,7 @@ import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepo
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
+import cz.muni.fi.pa165.banking.transaction.metrics.TransactionMetricsService;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +37,9 @@ class ScheduledPaymentServiceTest {
 
     @Mock
     private AuditLogMessageProducer auditLogMessageProducer;
+
+    @Mock
+    private TransactionMetricsService metrics;
 
     @InjectMocks
     private ScheduledPaymentService scheduledPaymentService;

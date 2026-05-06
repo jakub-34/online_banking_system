@@ -8,6 +8,7 @@ import cz.muni.fi.pa165.banking.transaction.exceptions.ResourceNotFoundException
 import cz.muni.fi.pa165.banking.transaction.integration.AccountClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
+import cz.muni.fi.pa165.banking.transaction.metrics.TransactionMetricsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,16 +29,19 @@ public class ScheduledPaymentService {
     private final TransactionService transactionService;
     private final AccountClient accountClient;
     private final AuditLogMessageProducer auditLogMessageProducer;
+    private final TransactionMetricsService metrics;
 
     @Autowired
     public ScheduledPaymentService(ScheduledPaymentRepository scheduledPaymentRepository,
                                    TransactionService transactionService,
                                    AccountClient accountClient,
-                                   AuditLogMessageProducer auditLogMessageProducer) {
+                                   AuditLogMessageProducer auditLogMessageProducer,
+                                   TransactionMetricsService metrics) {
         this.scheduledPaymentRepository = scheduledPaymentRepository;
         this.transactionService = transactionService;
         this.accountClient = accountClient;
         this.auditLogMessageProducer = auditLogMessageProducer;
+        this.metrics = metrics;
     }
 
     @Transactional
@@ -66,6 +70,7 @@ public class ScheduledPaymentService {
         auditLog.setDetails("Created scheduled payment " + saved.getId() + " to account " + saved.getDestinationAccountId());
         auditLogMessageProducer.sendAuditLog(auditLog);
 
+        metrics.scheduledPaymentCreated();
         return saved;
     }
 
@@ -107,6 +112,7 @@ public class ScheduledPaymentService {
                 payment.setNextExecutionDate(calculateNextExecutionDate(today, payment.getRecurrence()));
                 payment.setFailureCount(0);
                 scheduledPaymentRepository.save(payment);
+                metrics.scheduledPaymentExecuted();
 
             } catch (Exception e) {
                 payment.setFailureCount(payment.getFailureCount() + 1);
@@ -122,6 +128,7 @@ public class ScheduledPaymentService {
                     auditLogMessageProducer.sendAuditLog(auditLog);
                 }
                 scheduledPaymentRepository.save(payment);
+                metrics.scheduledPaymentFailed();
                 log.warn("Failed to execute scheduled payment id={}", payment.getId(), e);
             }
         }

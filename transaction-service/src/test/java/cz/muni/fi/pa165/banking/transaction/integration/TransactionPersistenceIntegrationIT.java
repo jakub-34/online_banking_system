@@ -7,9 +7,12 @@ import cz.muni.fi.pa165.banking.transaction.api.DepositRequestDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
 import cz.muni.fi.pa165.banking.transaction.rest.TransactionRestController;
+import cz.muni.fi.pa165.banking.transaction.util.TestSecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
@@ -20,6 +23,8 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
+@Import(TestSecurityConfig.class)
+@ActiveProfiles("test")
 class TransactionPersistenceIntegrationIT {
 
     @Autowired
@@ -64,5 +69,3 @@ class TransactionPersistenceIntegrationIT {
         assertEquals("CZK", transaction.getCurrency());
     }
 }
-
-
