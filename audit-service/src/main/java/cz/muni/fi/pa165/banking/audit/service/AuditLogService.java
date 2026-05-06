@@ -9,6 +9,8 @@ import cz.muni.fi.pa165.banking.audit.metrics.AuditMetricsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -40,8 +42,8 @@ public class AuditLogService {
         return savedLog;
     }
 
-    public List<AuditLog> findAllLogs() {
-        return auditLogRepository.findAll();
+    public Page<AuditLog> findAllLogs(Pageable pageable) {
+        return auditLogRepository.findAll(pageable);
     }
 
     public AuditLog findLogById(Long id) {

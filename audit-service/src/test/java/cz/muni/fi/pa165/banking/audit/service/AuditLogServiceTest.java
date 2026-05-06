@@ -10,6 +10,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -73,29 +77,35 @@ class AuditLogServiceTest {
     }
 
     @Test
-    void findAllLogs_shouldReturnAllLogs() {
+    void findAllLogs_shouldReturnPagedLogs() {
+        Pageable pageable = PageRequest.of(0, 50);
+
         AuditLog log1 = new AuditLog();
         log1.setId(1L);
         AuditLog log2 = new AuditLog();
         log2.setId(2L);
+        Page<AuditLog> page = new PageImpl<>(List.of(log1, log2), pageable, 2);
 
-        when(auditLogRepository.findAll()).thenReturn(List.of(log1, log2));
+        when(auditLogRepository.findAll(pageable)).thenReturn(page);
 
-        List<AuditLog> result = auditLogService.findAllLogs();
+        Page<AuditLog> result = auditLogService.findAllLogs(pageable);
 
-        assertThat(result).hasSize(2);
-        assertThat(result).containsExactly(log1, log2);
-        verify(auditLogRepository).findAll();
+        assertThat(result.getContent()).containsExactly(log1, log2);
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        verify(auditLogRepository).findAll(pageable);
     }
 
     @Test
-    void findAllLogs_shouldReturnEmptyListWhenNoLogs() {
-        when(auditLogRepository.findAll()).thenReturn(Collections.emptyList());
+    void findAllLogs_shouldReturnEmptyPageWhenNoLogs() {
+        Pageable pageable = PageRequest.of(0, 50);
+        Page<AuditLog> page = new PageImpl<>(Collections.emptyList(), pageable, 0);
 
-        List<AuditLog> result = auditLogService.findAllLogs();
+        when(auditLogRepository.findAll(pageable)).thenReturn(page);
+
+        Page<AuditLog> result = auditLogService.findAllLogs(pageable);
 
         assertThat(result).isEmpty();
-        verify(auditLogRepository).findAll();
+        verify(auditLogRepository).findAll(pageable);
     }
 
     @Test

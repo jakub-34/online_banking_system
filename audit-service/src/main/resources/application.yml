@@ -27,6 +27,11 @@ spring:
         jwt:
           issuer-uri: ${OAUTH2_ISSUER_URI:https://id.muni.cz/oidc/}
           audiences: ${OAUTH2_AUDIENCE:7e02a0a9-446a-412d-ad2b-90add47b0fdd}
+  data:
+    web:
+      pageable:
+        default-page-size: 50
+        max-page-size: 200
 
 management:
   endpoints:
