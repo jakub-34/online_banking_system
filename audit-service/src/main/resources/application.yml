@@ -12,15 +12,34 @@ spring:
     username: sa
     password: password
   jpa:
-    database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
+  liquibase:
+    contexts: ${LIQUIBASE_CONTEXTS:seed}
   artemis:
-    mode: native
-    broker-url: tcp://localhost:61616
-    user: artemis
-    password: artemis
+    broker-url: ${SPRING_ARTEMIS_BROKER_URL:tcp://localhost:61616}
+    user: ${SPRING_ARTEMIS_USER:artemis}
+    password: ${SPRING_ARTEMIS_PASSWORD:artemis}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH2_ISSUER_URI:https://id.muni.cz/oidc/}
+          audiences: ${OAUTH2_AUDIENCE:7e02a0a9-446a-412d-ad2b-90add47b0fdd}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info,metrics,prometheus}
+  endpoint:
+    health:
+      show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:always}
+  prometheus:
+    metrics:
+      export:
+        enabled: ${MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED:true}
 
 audit:
   queue:
