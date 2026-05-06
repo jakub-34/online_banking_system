@@ -5,6 +5,8 @@ import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
 import cz.muni.fi.pa165.banking.account.exceptions.InsufficientFundsException;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.account.metrics.AccountMetricsService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +18,12 @@ import java.util.UUID;
 public class BankAccountService {
 
     private final BankAccountRepository bankAccountRepository;
+    private final AccountMetricsService metrics;
 
-    public BankAccountService(BankAccountRepository bankAccountRepository) {
+    @Autowired
+    public BankAccountService(BankAccountRepository bankAccountRepository, AccountMetricsService metrics) {
         this.bankAccountRepository = bankAccountRepository;
+        this.metrics = metrics;
     }
 
     @Transactional(readOnly = true)
@@ -37,24 +42,30 @@ public class BankAccountService {
         bankAccount.setAccountNumber(generateAccountNumber());
         bankAccount.setStatus(AccountStatus.ACTIVE);
         bankAccount.setBalance(BigDecimal.ZERO);
-        return bankAccountRepository.save(bankAccount);
+        BankAccount saved = bankAccountRepository.save(bankAccount);
+        metrics.accountOpened();
+        return saved;
     }
 
     @Transactional
     public BankAccount freezeAccount(Long id) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.ACTIVE) {
+            metrics.operationFailed();
             throw new IllegalArgumentException(
                     "Only ACTIVE accounts can be frozen. Current status: " + account.getStatus());
         }
         account.setStatus(AccountStatus.FROZEN);
-        return bankAccountRepository.save(account);
+        BankAccount saved = bankAccountRepository.save(account);
+        metrics.accountFrozen();
+        return saved;
     }
 
     @Transactional
     public BankAccount unfreezeAccount(Long id) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.FROZEN) {
+            metrics.operationFailed();
             throw new IllegalArgumentException(
                     "Only FROZEN accounts can be unfrozen. Current status: " + account.getStatus());
         }
@@ -66,40 +77,51 @@ public class BankAccountService {
     public BankAccount closeAccount(Long id) {
         BankAccount account = findById(id);
         if (account.getStatus() == AccountStatus.CLOSED) {
+            metrics.operationFailed();
             throw new IllegalArgumentException("Account is already closed");
         }
         if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
+            metrics.operationFailed();
             throw new IllegalArgumentException(
                     "Account balance must be zero before closing. Current balance: " + account.getBalance());
         }
         account.setStatus(AccountStatus.CLOSED);
-        return bankAccountRepository.save(account);
+        BankAccount saved = bankAccountRepository.save(account);
+        metrics.accountClosed();
+        return saved;
     }
 
     @Transactional
     public BankAccount creditAccount(Long id, BigDecimal amount) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.ACTIVE) {
+            metrics.operationFailed();
             throw new IllegalArgumentException(
                     "Only ACTIVE accounts can be credited. Current status: " + account.getStatus());
         }
         account.setBalance(account.getBalance().add(amount));
-        return bankAccountRepository.save(account);
+        BankAccount saved = bankAccountRepository.save(account);
+        metrics.creditPerformed();
+        return saved;
     }
 
     @Transactional
     public BankAccount debitAccount(Long id, BigDecimal amount) {
         BankAccount account = findById(id);
         if (account.getStatus() != AccountStatus.ACTIVE) {
+            metrics.operationFailed();
             throw new IllegalArgumentException(
                     "Only ACTIVE accounts can be debited. Current status: " + account.getStatus());
         }
         if (account.getBalance().compareTo(amount) < 0) {
+            metrics.operationFailed();
             throw new InsufficientFundsException(
                     "Insufficient funds. Available: " + account.getBalance() + ", requested: " + amount);
         }
         account.setBalance(account.getBalance().subtract(amount));
-        return bankAccountRepository.save(account);
+        BankAccount saved = bankAccountRepository.save(account);
+        metrics.debitPerformed();
+        return saved;
     }
 
     private String generateAccountNumber() {
