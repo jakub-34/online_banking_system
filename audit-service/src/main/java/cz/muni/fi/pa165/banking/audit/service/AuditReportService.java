@@ -31,19 +31,17 @@ public class AuditReportService {
     }
 
     public AuditReportDto generateReport(Integer days, Long accountId) {
-
-        // 1. Fetch all logs
-        List<AuditLog> allLogs = auditLogRepository.findAll();
-
-        // 2. Filter by time and optionally by accountId
         LocalDateTime cutoffDate = (days != null) ? LocalDateTime.now().minusDays(days) : LocalDateTime.MIN;
 
-        List<AuditLog> filteredLogs = allLogs.stream()
-                .filter(log -> log.getTimestamp().isAfter(cutoffDate))
-                .filter(log -> filterByAccount(log, accountId))
-                .toList();
+        List<AuditLog> filteredLogs = auditLogRepository.findReportLogs(
+                cutoffDate,
+                accountId,
+                jsonNumberMiddlePattern("sourceAccountId", accountId),
+                jsonNumberEndPattern("sourceAccountId", accountId),
+                jsonNumberMiddlePattern("destinationAccountId", accountId),
+                jsonNumberEndPattern("destinationAccountId", accountId)
+        );
 
-        // 3. Populate DTO using Java Streams
         AuditReportDto report = new AuditReportDto();
 
         // Count actions by type
@@ -65,35 +63,12 @@ public class AuditReportService {
         return report;
     }
 
-    private boolean filterByAccount(AuditLog auditLog, Long accountId) {
+    private static String jsonNumberMiddlePattern(String fieldName, Long value) {
+        return value == null ? null : "%\"" + fieldName + "\":" + value + ",%";
+    }
 
-        // Global report
-        if (accountId == null) {
-            return true;
-        }
-
-        // Direct account action
-        if (auditLog.getEntityType() == EntityType.ACCOUNT) {
-            return accountId.equals(auditLog.getEntityId());
-        }
-
-        // Transaction action
-        if (auditLog.getEntityType() == EntityType.TRANSACTION && auditLog.getDetails() != null) {
-            try {
-                JsonNode json = objectMapper.readTree(auditLog.getDetails());
-
-                // Check if the account was either the sender or the receiver
-                boolean isSource = json.has("sourceAccountId") && json.get("sourceAccountId").asLong() == accountId;
-                boolean isDest = json.has("destinationAccountId") && json.get("destinationAccountId").asLong() == accountId;
-
-                return isSource || isDest;
-            } catch (Exception e) {
-                log.warn("Failed to parse transaction details for log ID {}: {}", auditLog.getId(), e.getMessage());
-                return false;
-            }
-        }
-
-        return false;
+    private static String jsonNumberEndPattern(String fieldName, Long value) {
+        return value == null ? null : "%\"" + fieldName + "\":" + value + "}%";
     }
 
     private Map<String, BigDecimal> calculateVolumes(List<AuditLog> logs) {
