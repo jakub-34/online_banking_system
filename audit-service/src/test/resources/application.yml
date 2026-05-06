@@ -7,17 +7,30 @@ spring:
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
-      ddl-auto: create-drop
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
+  liquibase:
+    contexts: seed
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.jms.artemis.ArtemisAutoConfiguration
-      - org.springframework.boot.autoconfigure.jms.JmsAutoConfiguration
+      - org.springframework.boot.artemis.autoconfigure.ArtemisAutoConfiguration
+      - org.springframework.boot.jms.autoconfigure.JmsAutoConfiguration
   jackson:
     property-naming-strategy: SNAKE_CASE
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri:
 
 audit:
   queue:
     name: audit.logs.queue
   alert:
     high-velocity-threshold: 3
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
