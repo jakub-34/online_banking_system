@@ -1,12 +1,16 @@
 package cz.muni.fi.pa165.banking.currency.integration;
 
 import com.jayway.jsonpath.JsonPath;
+import cz.muni.fi.pa165.banking.currency.util.TestSecurityConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jms.core.JmsTemplate;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -17,6 +21,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,6 +30,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(TestSecurityConfig.class)
+@ActiveProfiles("test")
 class CurrencyIntegrationIT {
 
     @Autowired
@@ -45,6 +52,7 @@ class CurrencyIntegrationIT {
                 """.formatted(code, code, code);
 
         String response = mockMvc.perform(post("/currencies")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -54,11 +62,13 @@ class CurrencyIntegrationIT {
         String id = JsonPath.read(response, "$.id").toString();
 
         mockMvc.perform(get("/currencies/{id}", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_read")))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(code));
 
         mockMvc.perform(get("/currencies/code/{code}", code.toLowerCase())
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_read")))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(code));
@@ -78,6 +88,7 @@ class CurrencyIntegrationIT {
                 """.formatted(code, code, code);
 
         mockMvc.perform(post("/currencies")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated());
@@ -91,6 +102,7 @@ class CurrencyIntegrationIT {
                 """.formatted(code.toLowerCase(), code, code);
 
         mockMvc.perform(post("/currencies")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(duplicateBody))
                 .andExpect(status().isBadRequest());
@@ -108,6 +120,7 @@ class CurrencyIntegrationIT {
                 """.formatted(code, code, code);
 
         String response = mockMvc.perform(post("/currencies")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -115,10 +128,12 @@ class CurrencyIntegrationIT {
 
         String id = JsonPath.read(response, "$.id").toString();
 
-        mockMvc.perform(delete("/currencies/{id}", id))
+        mockMvc.perform(delete("/currencies/{id}", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write"))))
                 .andExpect(status().isNoContent());
 
         mockMvc.perform(get("/currencies/{id}", id)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_read")))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
 
@@ -140,11 +155,13 @@ class CurrencyIntegrationIT {
                 .convertAndSend(eq("audit.logs.queue"), anyString());
 
         mockMvc.perform(post("/currencies")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write")))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().is5xxServerError());
 
         mockMvc.perform(get("/currencies/code/{code}", code)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_read")))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
     }
