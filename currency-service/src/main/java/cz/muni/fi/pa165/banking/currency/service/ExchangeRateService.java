@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.data.repository.ExchangeRateRepository;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.metrics.CurrencyMetricsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +19,16 @@ public class ExchangeRateService {
 
     private final ExchangeRateRepository exchangeRateRepository;
     private final CurrencyRepository currencyRepository;
+    private final CurrencyMetricsService metrics;
 
-    public ExchangeRateService(ExchangeRateRepository exchangeRateRepository, CurrencyRepository currencyRepository) {
+    public ExchangeRateService(
+            ExchangeRateRepository exchangeRateRepository,
+            CurrencyRepository currencyRepository,
+            CurrencyMetricsService metrics
+    ) {
         this.exchangeRateRepository = exchangeRateRepository;
         this.currencyRepository = currencyRepository;
+        this.metrics = metrics;
     }
 
     @Transactional(readOnly = true)
@@ -58,7 +65,9 @@ public class ExchangeRateService {
         exchangeRate.setToCurrencyCode(normalizedTo);
         exchangeRate.setFetchedAt(LocalDateTime.now());
 
-        return exchangeRateRepository.save(exchangeRate);
+        ExchangeRate saved = exchangeRateRepository.save(exchangeRate);
+        metrics.rateCreated();
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -71,6 +80,7 @@ public class ExchangeRateService {
         }
 
         ExchangeRate rate = findByFromAndTo(normalizedFrom, normalizedTo);
+        metrics.conversionPerformed();
         return amount.multiply(rate.getRate()).setScale(2, RoundingMode.HALF_UP);
     }
 
@@ -78,6 +88,7 @@ public class ExchangeRateService {
     public void deleteById(Long id) {
         findById(id);
         exchangeRateRepository.deleteById(id);
+        metrics.rateDeleted();
     }
 
     private void validateCurrencyExists(String currencyCode) {

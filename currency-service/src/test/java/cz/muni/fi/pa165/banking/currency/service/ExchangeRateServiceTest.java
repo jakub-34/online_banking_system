@@ -4,6 +4,7 @@ import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.data.repository.ExchangeRateRepository;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.metrics.CurrencyMetricsService;
 import cz.muni.fi.pa165.banking.currency.util.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ class ExchangeRateServiceTest {
 
     @Mock
     private CurrencyRepository currencyRepository;
+
+    @Mock
+    private CurrencyMetricsService metrics;
 
     @InjectMocks
     private ExchangeRateService exchangeRateService;
