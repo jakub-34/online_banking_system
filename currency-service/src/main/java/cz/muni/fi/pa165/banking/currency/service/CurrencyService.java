@@ -3,6 +3,7 @@ package cz.muni.fi.pa165.banking.currency.service;
 import cz.muni.fi.pa165.banking.currency.data.model.Currency;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.metrics.CurrencyMetricsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,9 +14,11 @@ import java.util.Locale;
 public class CurrencyService {
 
     private final CurrencyRepository currencyRepository;
+    private final CurrencyMetricsService metrics;
 
-    public CurrencyService(CurrencyRepository currencyRepository) {
+    public CurrencyService(CurrencyRepository currencyRepository, CurrencyMetricsService metrics) {
         this.currencyRepository = currencyRepository;
+        this.metrics = metrics;
     }
 
     @Transactional(readOnly = true)
@@ -44,13 +47,16 @@ public class CurrencyService {
             throw new IllegalArgumentException("Currency already exists with code: " + normalizedCode);
         });
 
-        return currencyRepository.save(currency);
+        Currency saved = currencyRepository.save(currency);
+        metrics.currencyCreated();
+        return saved;
     }
 
     @Transactional
     public void deleteById(Long id) {
         findById(id);
         currencyRepository.deleteById(id);
+        metrics.currencyDeleted();
     }
 
     private String normalizeCode(String code) {
