@@ -5,6 +5,7 @@ import cz.muni.fi.pa165.banking.currency.api.ExchangeRateCreateDto;
 import cz.muni.fi.pa165.banking.currency.api.ExchangeRateDto;
 import cz.muni.fi.pa165.banking.currency.facade.ExchangeRateFacade;
 import cz.muni.fi.pa165.banking.currency.util.TestDataFactory;
+import cz.muni.fi.pa165.banking.currency.config.SecurityConfig;
 import cz.muni.fi.pa165.banking.currency.util.TestSecurityConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(controllers = {ExchangeRateRestController.class})
-@Import(TestSecurityConfig.class)
+@Import({SecurityConfig.class, TestSecurityConfig.class})
 @ActiveProfiles("test")
 class ExchangeRateRestControllerTest {
 

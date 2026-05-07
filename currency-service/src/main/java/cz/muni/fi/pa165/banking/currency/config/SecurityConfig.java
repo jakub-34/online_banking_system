@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.Objects;
@@ -24,6 +25,7 @@ import java.util.Objects;
  * The custom JwtDecoder accepts the "at+jwt" type (RFC 9068) issued by MUNI's IdP.
  */
 @Configuration
+@EnableWebSecurity
 public class SecurityConfig {
 
     private static final String READ_SCOPE = "SCOPE_test_read";
