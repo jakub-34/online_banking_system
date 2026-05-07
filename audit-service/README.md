@@ -122,15 +122,16 @@ Actuator endpoints are available under `/api/v1/actuator`.
 
 Domain metrics:
 
-- `audit_logs_created`
-- `audit_messages_processed`
-- `audit_messages_failed`
-- `audit_alerts_created`
+- `audit_logs_total`
+- `audit_messages_processed_total`
+- `audit_messages_failed_total`
+- `audit_alerts_total`
 - `audit_logs_current`
 - `audit_alerts_current`
 - `audit_alerts_open_current`
 
-Prometheus exposes counters with the `_total` suffix, for example `audit_logs_created_total`.
+The service registers these as Micrometer counters; Prometheus exposes them
+with the conventional counter names shown above.
 
 
 ## REST API Endpoints
