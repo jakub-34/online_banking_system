@@ -42,6 +42,88 @@ This starts the `currency-service` together with an Apache ActiveMQ Artemis brok
 4. Navigate to **Queues** → `audit.logs.queue`
 5. You will see the audit log messages produced by `currency-service` queued up, confirming the JMS producer works correctly
 
+## M3 — Security, Observability, Persistence
+
+### OAuth2 Resource Server (JWT)
+
+The service is protected by Spring Security OAuth2 Resource Server in JWT mode,
+following the `seminar-security` pattern. All endpoints require a Bearer token
+from the MUNI identity provider; scopes are mapped per HTTP method:
+
+| Endpoint | Method | Required scope |
+|----------|--------|----------------|
+| `/currencies/**`, `/exchange-rates/**` | GET | `test_read` |
+| `/currencies/**`, `/exchange-rates/**` | POST, DELETE | `test_write` |
+| `/actuator/health`, `/actuator/prometheus`, `/swagger-ui/**` | any | public |
+
+Configuration (overridable via env vars):
+
+| Property | Default |
+|----------|---------|
+| `OAUTH2_ISSUER_URI` | `https://id.muni.cz/oidc/` |
+| `OAUTH2_AUDIENCE`   | `7e02a0a9-446a-412d-ad2b-90add47b0fdd` (seminar OIDC client_id, matches the `aud` claim in tokens issued via the seminar `confidential-client`) |
+
+The MUNI IdP issues access tokens with `"typ": "at+jwt"` (RFC 9068). Spring
+Boot's default JWT validator only accepts `"typ": "JWT"`, so `SecurityConfig`
+declares a custom `JwtDecoder` bean built with
+`JwtValidators.createAtJwtValidator()` — same pattern as the seminar's
+`MyResourceServer`. The bean is `@Profile("!test")`; `TestSecurityConfig`
+provides a stub decoder for the integration test suite.
+
+**Obtain a token** via the seminar OAuth2 client
+(`gitlab.fi.muni.cz/pa165/seminar-security`, the `confidential-client`
+module on port 8080):
+
+1. Run the seminar `confidential-client` and open
+   <http://localhost:8080/> in a private/incognito browser window.
+2. Click **Login MUNI**, log in with your UČO + secondary password.
+3. On the consent screen, ensure both `test_read` and `test_write` are
+   checked, click **Yes, continue**.
+4. In the seminar `confidential-client` terminal log, find the line
+   `access token value: eyJ…` and copy the JWT.
+
+```bash
+export TOKEN='eyJ…'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8083/api/v1/currencies
+```
+
+The token is valid for ~1 hour. To refresh, log out in the seminar app and repeat the steps.
+
+### Observability — Actuator + Prometheus
+
+Exposed actuator endpoints: `/actuator/health`, `/actuator/info`,
+`/actuator/metrics`, `/actuator/prometheus`. Health and Prometheus are public
+(scraped by the docker-compose Prometheus instance); the rest require
+authentication.
+
+Domain metrics published by `CurrencyMetricsService`:
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| `currency_currencies_created`  | counter | New currencies persisted |
+| `currency_currencies_deleted`  | counter | Currencies deleted |
+| `currency_rates_created`       | counter | New exchange rates persisted |
+| `currency_rates_deleted`       | counter | Exchange rates deleted |
+| `currency_conversions_performed` | counter | Successful cross-currency conversions |
+| `currency_currencies_current`  | gauge   | Live `currencies` row count |
+| `currency_rates_current`       | gauge   | Live `exchange_rates` row count |
+
+Visualised in the preloaded Grafana dashboard `Banking — Overview` at
+`http://localhost:3000/d/banking-overview`.
+
+### Persistence — Liquibase + H2
+
+Schema and seed data are managed by Liquibase changesets at
+`src/main/resources/db/changelog/`:
+
+- `db.changelog-master.yaml` — master include file (Spring Boot default location).
+- `changesets/001_schema.xml` — `currencies` and `exchange_rates` tables.
+- `changesets/002_seed_data.xml` — 8 realistic world currencies (EUR, USD, CZK, GBP, CHF, JPY, PLN, HUF) and 12 exchange rates with 2024-era values between common pairs.
+
+Hibernate runs in `validate` mode; Liquibase is the only source of truth for
+the schema. The Liquibase context defaults to `seed` (controlled by
+`LIQUIBASE_CONTEXTS`) — set to e.g. `schema` to skip seed inserts.
+
 ## Architecture
 
 The service follows an N-tier layered architecture:
@@ -56,12 +138,14 @@ REST Controller  -->  Facade  -->  Service  -->  Repository
 | Exception Handling | `rest/exceptionhandling/` | Global error responses (`@RestControllerAdvice`) |
 | Facade | `facade/` | Orchestrates services, maps entities to DTOs, triggers audit logging |
 | Service | `service/` | Business logic, normalization, validation, conversion rules |
-| Repository | `data/repository/` | Data access via Spring Data JPA |
+| Repository | `data/repository/` | Data access via Spring Data JPA; seeded by Liquibase (M3) |
 | Model | `data/model/` | JPA entities (`Currency`, `ExchangeRate`) |
 | DTOs | `api/` | Data transfer objects for REST layer |
 | Mappers | `mappers/` | MapStruct interfaces for entity-DTO conversion |
 | Integration | `integration/` | JMS producer for audit logging, request/reply DTOs |
 | Listener | `listeners/` | JMS request-reply listener for currency operations |
+| Security | `config/SecurityConfig` | OAuth2 Resource Server (JWT), scope-per-endpoint (M3) |
+| Metrics | `metrics/` | `CurrencyMetricsService` — domain counters & gauges for Prometheus (M3) |
 
 ## Package Structure
 
@@ -74,6 +158,8 @@ cz.muni.fi.pa165.banking.currency
 │   ├── ExchangeRateCreateDto                -- input: exchange rate creation
 │   ├── ExchangeRateDto                      -- output: exchange rate view
 │   └── ConvertRequestDto                    -- input: conversion request
+├── config/
+│   └── SecurityConfig                       -- OAuth2 Resource Server (JWT, seminar-aligned) (M3)
 ├── data/
 │   ├── model/
 │   │   ├── Currency                         -- JPA entity with unique currency code
@@ -96,6 +182,8 @@ cz.muni.fi.pa165.banking.currency
 ├── mappers/
 │   ├── CurrencyMapper                       -- MapStruct, componentModel = "spring"
 │   └── ExchangeRateMapper
+├── metrics/
+│   └── CurrencyMetricsService               -- Micrometer counters + gauges (Prometheus) (M3)
 ├── rest/
 │   ├── CurrencyRestController               -- /currencies endpoints
 │   ├── ExchangeRateRestController           -- /exchange-rates endpoints
@@ -215,22 +303,23 @@ When conversion is requested:
 
 ## Tests
 
-75 tests across all layers, all passing.
+81 tests across all layers, all passing (75 existing + 6 new security integration tests from M3).
 
 | Layer | Test Class | Tests | Approach |
 |-------|------------|-------|----------|
 | Repository | `CurrencyRepositoryTest` | 9 | `@DataJpaTest`, embedded H2 |
 | Repository | `ExchangeRateRepositoryTest` | 9 | `@DataJpaTest`, embedded H2 |
-| Service | `CurrencyServiceTest` | 6 | `@ExtendWith(MockitoExtension.class)`, mocked repository |
-| Service | `ExchangeRateServiceTest` | 9 | `@ExtendWith(MockitoExtension.class)`, mocked repositories |
+| Service | `CurrencyServiceTest` | 6 | `@ExtendWith(MockitoExtension.class)`, mocked repository + metrics |
+| Service | `ExchangeRateServiceTest` | 9 | `@ExtendWith(MockitoExtension.class)`, mocked repositories + metrics |
 | Facade | `CurrencyFacadeTest` | 6 | `@ExtendWith(MockitoExtension.class)`, mocked service + mapper + audit client |
 | Facade | `ExchangeRateFacadeTest` | 7 | `@ExtendWith(MockitoExtension.class)`, mocked service + mapper + audit client |
-| Controller | `CurrencyRestControllerTest` | 6 | `@WebMvcTest` + `MockMvc` |
-| Controller | `ExchangeRateRestControllerTest` | 6 | `@WebMvcTest` + `MockMvc` |
+| Controller | `CurrencyRestControllerTest` | 6 | `@WebMvcTest` + `MockMvc`, `SecurityConfig` imported, jwt() post-processors |
+| Controller | `ExchangeRateRestControllerTest` | 6 | `@WebMvcTest` + `MockMvc`, `SecurityConfig` imported, jwt() post-processors |
 | Messaging | `AuditClientTest` | 3 | `@ExtendWith(MockitoExtension.class)`, mocked `JmsTemplate` |
 | Messaging | `CurrencyOperationMessageListenerTest` | 5 | `@ExtendWith(MockitoExtension.class)`, SNAKE_CASE ObjectMapper + mocked service |
 | Integration | `CurrencyIntegrationIT` | 4 | `@SpringBootTest` + `MockMvc`, full REST-to-database flow |
 | Integration | `ExchangeRateIntegrationIT` | 5 | `@SpringBootTest` + `MockMvc`, full REST-to-database flow |
+| Security (M3) | `SecurityIntegrationIT` | 6 | `@SpringBootTest` + `MockMvc`, validates 401/403/200 scope matrix and public actuator endpoints |
 
 Test naming convention: `methodName_stateUnderTest_expectedBehavior`
 
@@ -246,7 +335,7 @@ mvn verify -pl currency-service
 
 ## Persistence
 
-The service uses Spring Data JPA with an H2 in-memory database.
+The service uses Spring Data JPA with an H2 in-memory database. Schema is managed exclusively by Liquibase (M3); Hibernate runs in `validate` mode.
 
 - `Currency.code` is unique and non-null
 - `ExchangeRate` has a unique constraint on `(from_currency_code, to_currency_code)`
@@ -259,15 +348,20 @@ Custom repository methods:
 
 ## Configuration
 
-`application.yml`:
+`application.yml` — selected properties (all overridable via env vars):
 
-| Property | Value | Purpose |
-|----------|-------|---------|
+| Property | Default | Purpose |
+|----------|---------|---------|
 | `server.port` | `8083` | HTTP port |
 | `server.servlet.context-path` | `/api/v1` | API base path |
 | `spring.jackson.property-naming-strategy` | `SNAKE_CASE` | JSON field naming |
 | `spring.datasource.url` | `jdbc:h2:mem:currencydb;DB_CLOSE_DELAY=-1` | H2 in-memory database |
-| `spring.jpa.hibernate.ddl-auto` | `update` | Auto-create/update schema |
-| `spring.artemis.broker-url` | `tcp://localhost:61616` | ActiveMQ Artemis broker |
+| `spring.jpa.hibernate.ddl-auto` | `validate` | Hibernate validates only; Liquibase owns the schema (M3) |
+| `spring.liquibase.change-log` | `classpath:db/changelog/db.changelog-master.yaml` (Spring Boot default) | Migration entry point (M3) |
+| `spring.liquibase.contexts` | `seed` (`LIQUIBASE_CONTEXTS`) | Set to `schema` to skip seed inserts (M3) |
+| `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `https://id.muni.cz/oidc/` (`OAUTH2_ISSUER_URI`) | JWT issuer (M3) |
+| `spring.security.oauth2.resourceserver.jwt.audiences` | seminar client_id (`OAUTH2_AUDIENCE`) | Expected `aud` claim (M3) |
+| `spring.artemis.broker-url` | `tcp://localhost:61616` (`SPRING_ARTEMIS_BROKER_URL`) | ActiveMQ Artemis broker |
 | `audit.queue.name` | `audit.logs.queue` | JMS queue for audit log messages |
 | `currency.queue.operations` | `currency.operations.queue` | JMS queue for currency operations (request-reply) |
+| `management.endpoints.web.exposure.include` | `health,info,metrics,prometheus` | Actuator endpoints (M3) |
