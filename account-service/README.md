@@ -42,6 +42,113 @@ This starts the account-service together with an Apache ActiveMQ Artemis broker.
 4. Navigate to **Queues** → `audit.logs.queue`
 5. You will see the audit log messages produced by account-service queued up, confirming the JMS producer works correctly
 
+## M3 — Security, Observability, Persistence
+
+### OAuth2 Resource Server (JWT)
+
+The service is protected by Spring Security OAuth2 Resource Server in JWT mode,
+following the `seminar-security` pattern. All endpoints require a Bearer token
+from the MUNI identity provider; scopes are mapped per HTTP method:
+
+| Endpoint | Method | Required scope |
+|----------|--------|----------------|
+| `/customers/**`, `/accounts/**` | GET | `test_read` |
+| `/customers/**`, `/accounts/**` | POST, PUT, DELETE | `test_write` |
+| `/admin/seed`, `/admin/data` | POST, DELETE | `test_write` |
+| `/actuator/health`, `/actuator/prometheus`, `/swagger-ui/**` | GET | public |
+
+Configuration (overridable via env vars):
+
+| Property | Default |
+|----------|---------|
+| `OAUTH2_ISSUER_URI` | `https://id.muni.cz/oidc/` |
+| `OAUTH2_AUDIENCE`   | `7e02a0a9-446a-412d-ad2b-90add47b0fdd` (seminar OIDC client_id, matches the `aud` claim in tokens issued via the seminar `confidential-client`) |
+
+The MUNI IdP issues access tokens with `"typ": "at+jwt"` (RFC 9068). Spring
+Boot's default JWT validator only accepts `"typ": "JWT"`, so `SecurityConfig`
+declares a custom `JwtDecoder` bean built with
+`JwtValidators.createAtJwtValidator()` — same pattern as the seminar's
+`MyResourceServer`. The bean is `@Profile("!test")`; `TestSecurityConfig`
+provides a stub decoder for the integration test suite.
+
+**Obtain a token** via the seminar OAuth2 client
+(`gitlab.fi.muni.cz/pa165/seminar-security`, the `confidential-client`
+module on port 8080):
+
+1. Run the seminar `confidential-client` and open
+   <http://localhost:8080/> in a private/incognito browser window.
+2. Click **Login MUNI**, log in with your UČO + secondary password.
+3. On the consent screen, ensure both `test_read` and `test_write` are
+   checked, click **Yes, continue**.
+4. Click **Go to My Calendar user interface** (or open
+   <http://localhost:8080/mycalendar>).
+5. In the seminar `confidential-client` terminal log, find the line
+   `MainController : access token value: eyJ…` and copy the JWT.
+
+```bash
+export TOKEN='eyJ…'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/v1/customers
+```
+
+The token is valid for ~1 hour. To refresh, log out in the seminar app
+and repeat the steps.
+
+### Observability — Actuator + Prometheus
+
+Exposed actuator endpoints: `/actuator/health`, `/actuator/info`,
+`/actuator/metrics`, `/actuator/prometheus`. Health and Prometheus are public
+(scraped by the docker-compose Prometheus instance); the rest require
+authentication.
+
+Domain metrics published by `AccountMetricsService`:
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| `account_customers_created` | counter | New customers persisted |
+| `account_customers_deleted` | counter | Customers deleted |
+| `account_accounts_opened`   | counter | New bank accounts |
+| `account_accounts_frozen`   | counter | Accounts moved to FROZEN |
+| `account_accounts_closed`   | counter | Accounts moved to CLOSED |
+| `account_credit_operations` | counter | Successful credits |
+| `account_debit_operations`  | counter | Successful debits |
+| `account_operation_failures`| counter | Operations rejected by business rules |
+| `account_customers_current` | gauge   | Live `customer` row count |
+| `account_accounts_current`  | gauge   | Live `bank_account` row count |
+
+Visualised in the preloaded Grafana dashboard `Banking — Overview` at
+`http://localhost:3000/d/banking-overview`.
+
+### Persistence — Liquibase + H2
+
+Schema and seed data are managed by Liquibase changesets at
+`src/main/resources/db/changelog/`:
+
+- `db.changelog-master.yaml` — master include file (Spring Boot default location).
+- `changesets/001_schema.xml` — `customer` and `bank_account` tables.
+- `changesets/002_seed_data.xml` — six realistic Czech/Slovak customers and ten accounts
+  (mix of `ACTIVE`, `FROZEN`, `CLOSED`).
+
+Hibernate runs in `validate` mode; Liquibase is the only source of truth for
+schema. The Liquibase context defaults to `seed` (controlled by
+`LIQUIBASE_CONTEXTS`) — set to e.g. `schema` to skip seed inserts.
+
+Seed inserts deliberately **do not** specify explicit `id` values — IDENTITY
+assigns them, so the auto-increment counter advances naturally and the next
+runtime `INSERT … id=DEFAULT` cannot collide with a seeded row. Bank-account
+inserts resolve the FK via the `customers.email` natural key
+(`SELECT id FROM customers WHERE email = '…'`), keeping the seed file
+decoupled from id assignment order.
+
+#### Admin endpoints (test_write scope)
+
+```bash
+# Reset DB to a small deterministic baseline (3 customers, 3 accounts)
+curl -X POST   -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/v1/admin/seed
+
+# Truncate everything
+curl -X DELETE -H "Authorization: Bearer $TOKEN" http://localhost:8081/api/v1/admin/data
+```
+
 ## Architecture
 
 The service follows an N-tier layered architecture:
@@ -56,11 +163,14 @@ REST Controller  -->  Facade  -->  Service  -->  Repository
 | Exception Handling | `rest/exceptionhandling/` | Global error responses (`@RestControllerAdvice`) |
 | Facade | `facade/` | Orchestrates services, maps entities to DTOs |
 | Service | `service/` | Business logic, state validation |
-| Repository | `data/repository/` | Data access via Spring Data JPA |
+| Repository | `data/repository/` | Spring Data JPA repositories backed by H2; seeded by Liquibase (M3) |
 | Model | `data/model/` | JPA entities (`Customer`, `BankAccount`) |
 | DTOs | `api/` | Data transfer objects for REST layer |
 | Mappers | `mappers/` | MapStruct interfaces for entity-DTO conversion |
 | Integration | `integration/` | JMS producer for audit logging, JMS request-reply listener for account operations |
+| Security | `config/SecurityConfig` | OAuth2 Resource Server (JWT), scope-per-endpoint (M3) |
+| Metrics | `metrics/` | `AccountMetricsService` — domain counters & gauges for Prometheus (M3) |
+| Admin | `admin/` | Runtime seed/clear endpoints for the showcase scenario (M3) |
 
 ## Package Structure
 
@@ -75,6 +185,11 @@ cz.muni.fi.pa165.banking.account
 │   ├── BankAccountBasicViewDto       -- output: list/nested view
 │   ├── BankAccountDetailedViewDto    -- output: detail view
 │   └── BalanceUpdateDto              -- input: credit/debit operations
+├── admin/
+│   ├── AdminDataController           -- POST /admin/seed, DELETE /admin/data (M3)
+│   └── AdminDataService              -- runtime reset/reseed for showcase scenario (M3)
+├── config/
+│   └── SecurityConfig                -- OAuth2 Resource Server (JWT, seminar-aligned) (M3)
 ├── data/
 │   ├── enums/
 │   │   └── AccountStatus             -- ACTIVE, FROZEN, CLOSED
@@ -91,12 +206,14 @@ cz.muni.fi.pa165.banking.account
 │   ├── CustomerFacade                -- onboarding logic, entity-DTO mapping, audit logging
 │   └── BankAccountFacade             -- account lifecycle operations, audit logging
 ├── integration/
-��   ├── AuditClient                   -- JMS producer for async audit logging via Artemis
+│   ├── AuditClient                   -- JMS producer for async audit logging via Artemis
 │   ├── AccountOperationsListener     -- JMS request-reply listener for account operations
 │   └── dto/
 │       ├── AccountOperationType      -- enum: GET_ACCOUNT, CREDIT, DEBIT
 │       ├── AccountOperationRequest   -- inbound message DTO
 │       └── AccountOperationResponse  -- outbound message DTO
+├── metrics/
+│   └── AccountMetricsService         -- Micrometer counters + gauges (Prometheus) (M3)
 ├── mappers/
 │   ├── CustomerMapper                -- MapStruct, componentModel = "spring"
 │   └── BankAccountMapper
@@ -230,28 +347,36 @@ ACTIVE ---------> FROZEN ------------> ACTIVE
 
 ## Tests
 
-99 tests across all layers, all passing (90 unit + 9 integration).
+Tests across all layers, covering both M2 (persistence + JMS) and M3 (security, metrics, admin, end-to-end) deliverables.
 
 | Layer | Test Class | Tests | Approach |
 |-------|-----------|-------|----------|
 | Repository | `CustomerRepositoryTest` | 11 | `@DataJpaTest`, embedded H2 |
 | Repository | `BankAccountRepositoryTest` | 10 | `@DataJpaTest`, embedded H2 |
-| Service | `CustomerServiceTest` | 11 | `@ExtendWith(MockitoExtension)`, mocked repository |
-| Service | `BankAccountServiceTest` | 18 | `@ExtendWith(MockitoExtension)`, mocked repository |
+| Service | `CustomerServiceTest` | 11 | `@ExtendWith(MockitoExtension)`, mocked repository + metrics |
+| Service | `BankAccountServiceTest` | 18 | `@ExtendWith(MockitoExtension)`, mocked repository + metrics |
 | Facade | `CustomerFacadeTest` | 5 | `@ExtendWith(MockitoExtension)`, mocked service + mapper |
 | Facade | `BankAccountFacadeTest` | 8 | `@ExtendWith(MockitoExtension)`, mocked service + mapper |
 | Controller | `CustomerRestControllerTest` | 5 | `@ExtendWith(MockitoExtension)`, mocked facade |
 | Controller | `BankAccountRestControllerTest` | 8 | `@ExtendWith(MockitoExtension)`, mocked facade |
-| Controller | `CustomerRestControllerWebMvcTest` | 5 | `@WebMvcTest` + `MockMvc`, full HTTP layer |
+| Controller | `CustomerRestControllerWebMvcTest` | 5 | `@WebMvcTest` + `MockMvc`, security filter disabled |
 | Integration (JMS) | `AccountOperationsListenerTest` | 9 | `@ExtendWith(MockitoExtension)`, real ObjectMapper + mocked service |
 | Integration | `CustomerIntegrationIT` | 4 | `@SpringBootTest` + `MockMvc`, full end-to-end |
 | Integration | `BankAccountIntegrationIT` | 5 | `@SpringBootTest` + `MockMvc`, full end-to-end |
+| Metrics (M3) | `AccountMetricsServiceTest` | 3 | `SimpleMeterRegistry`, asserts counter/gauge wiring |
+| Admin (M3) | `AdminDataServiceTest` | 2 | `@SpringBootTest`, JPA + Liquibase against H2 |
+| Integration (M3) | `SecurityIntegrationIT` | 7 | `@SpringBootTest` + `MockMvc`, validates 401/403/200 scope matrix |
+| Integration (M3) | `AccountServiceIntegrationIT` | 3 | End-to-end: REST → facade → service → JPA → H2, with seeded data |
 
 Test naming convention: `methodName_stateUnderTest_expectedBehavior`
 
 Run unit tests:
 ```bash
+# Unit tests only
 mvn test -pl account-service
+
+# Unit + integration tests
+mvn verify -pl account-service
 ```
 
 Run unit + integration tests:
@@ -269,15 +394,20 @@ Custom repository methods:
 
 ## Configuration
 
-`application.yml`:
+`application.yml` — selected properties (all overridable via env vars):
 
-| Property | Value | Purpose |
-|----------|-------|---------|
+| Property | Default | Purpose |
+|----------|---------|---------|
 | `server.port` | `8081` | HTTP port |
 | `server.servlet.context-path` | `/api/v1` | API base path |
 | `spring.jackson.property-naming-strategy` | `SNAKE_CASE` | JSON field naming |
-| `spring.datasource.url` | `jdbc:h2:mem:accountdb` | H2 in-memory database |
-| `spring.jpa.hibernate.ddl-auto` | `update` | Auto-create/update schema |
-| `spring.artemis.broker-url` | `tcp://localhost:61616` | ActiveMQ Artemis broker |
+| `spring.datasource.url` | `jdbc:h2:mem:accountdb;DB_CLOSE_DELAY=-1` | In-memory H2 |
+| `spring.jpa.hibernate.ddl-auto` | `validate` | Hibernate validates only; Liquibase owns the schema (M3) |
+| `spring.liquibase.change-log` | `classpath:db/changelog/db.changelog-master.yaml` (Spring Boot default) | Migration entry point (M3) |
+| `spring.liquibase.contexts` | `seed` (`LIQUIBASE_CONTEXTS`) | Set to `schema` to skip seed inserts (M3) |
+| `spring.security.oauth2.resourceserver.jwt.issuer-uri` | `https://id.muni.cz/oidc/` (`OAUTH2_ISSUER_URI`) | JWT issuer (M3) |
+| `oauth2.audience` | seminar client_id (`OAUTH2_AUDIENCE`) | Expected `aud` claim (M3) |
+| `spring.artemis.broker-url` | `tcp://localhost:61616` (`SPRING_ARTEMIS_BROKER_URL`) | ActiveMQ Artemis broker |
 | `audit.queue.name` | `audit.logs.queue` | JMS queue for audit messages |
 | `account.operations.queue.name` | `account.operations.queue` | JMS queue for account operations (request-reply) |
+| `management.endpoints.web.exposure.include` | `health,info,metrics,prometheus` | Actuator endpoints (M3) |

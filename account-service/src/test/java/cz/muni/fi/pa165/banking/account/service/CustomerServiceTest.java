@@ -3,6 +3,7 @@ package cz.muni.fi.pa165.banking.account.service;
 import cz.muni.fi.pa165.banking.account.data.model.Customer;
 import cz.muni.fi.pa165.banking.account.data.repository.CustomerRepository;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.account.metrics.AccountMetricsService;
 import cz.muni.fi.pa165.banking.account.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,9 @@ class CustomerServiceTest {
 
     @Mock
     private CustomerRepository customerRepository;
+
+    @Mock
+    private AccountMetricsService metrics;
 
     @InjectMocks
     private CustomerService customerService;
