@@ -163,18 +163,19 @@ cz.muni.fi.pa165.banking.currency
 ├── data/
 │   ├── model/
 │   │   ├── Currency                         -- JPA entity with unique currency code
-│   │   └── ExchangeRate                     -- JPA entity with unique from/to pair
+│   │   └── ExchangeRate                     -- JPA entity; fromCurrency/toCurrency are @ManyToOne FK refs to Currency
 │   └── repository/
 │       ├── CurrencyRepository               -- Spring Data JPA (findByCodeIgnoreCase, findByNameContainingIgnoreCase)
-│       └── ExchangeRateRepository           -- Spring Data JPA (findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase)
+│       └── ExchangeRateRepository           -- Spring Data JPA (findTopBy...OrderByFetchedAtDesc for most-recent pair lookup)
 ├── exceptions/
 │   └── ResourceNotFoundException
 ├── facade/
 │   ├── CurrencyFacade                       -- currency CRUD orchestration, audit logging
 │   └── ExchangeRateFacade                   -- rate CRUD + conversion orchestration, audit logging
 ├── integration/
-│   ├── AuditClient                          -- JMS producer for async audit logging via Artemis
+│   ├── AuditClient                          -- JMS producer; serializes AuditLogMessage DTO to JSON
 │   └── dto/
+│       ├── AuditLogMessage                  -- audit event payload (entityType, entityId, action, performedBy, details)
 │       ├── CurrencyOperationRequest         -- inbound JMS request payload
 │       └── CurrencyOperationResponse        -- outbound JMS response payload (success + errorMessage fields)
 ├── listeners/
@@ -212,8 +213,8 @@ cz.muni.fi.pa165.banking.currency
 | Method | Endpoint | Description | Response |
 |--------|----------|-------------|----------|
 | `GET` | `/exchange-rates/{id}` | Get exchange rate by id | `200` — `ExchangeRateDto` |
-| `GET` | `/exchange-rates?from={code}&to={code}` | Get exchange rate for a currency pair | `200` — `ExchangeRateDto` |
-| `GET` | `/exchange-rates/all` | List all exchange rates | `200` — `List<ExchangeRateDto>` |
+| `GET` | `/exchange-rates` | List all exchange rates | `200` — `List<ExchangeRateDto>` |
+| `GET` | `/exchange-rates?from={code}&to={code}` | Get most recent exchange rate for a currency pair | `200` — `ExchangeRateDto` |
 | `POST` | `/exchange-rates` | Create an exchange rate | `201` — `ExchangeRateDto` |
 | `POST` | `/exchange-rates/convert` | Convert an amount between currencies | `200` — `BigDecimal` |
 | `DELETE` | `/exchange-rates/{id}` | Delete an exchange rate | `204` |
@@ -265,7 +266,7 @@ The service exposes a JMS request-reply listener on `currency.operations.queue` 
 
 ## Audit Logging
 
-All significant write operations are logged asynchronously to the **audit-service** via JMS (Apache ActiveMQ Artemis). The `AuditClient` produces JSON messages to the `audit.logs.queue` queue. Audit failures are logged with `log.warn()` and never break currency operations.
+All significant write operations are logged asynchronously to the **audit-service** via JMS (Apache ActiveMQ Artemis). The `AuditClient` serializes an `AuditLogMessage` DTO (Jackson SNAKE_CASE) to JSON and produces it to the `audit.logs.queue` queue. Audit failures are logged with `log.warn()` and never break currency operations.
 
 | Operation | Action Logged | Details |
 |-----------|--------------|---------|
@@ -291,24 +292,23 @@ This means requests for `eur`, `Eur`, and `EUR` all resolve to the same stored c
 
 When an exchange rate is created:
 1. Both source and target currency codes are normalized to uppercase
-2. Both currencies must already exist in the `currencies` table
+2. Both currencies must already exist in the `currencies` table (FK enforcement + explicit validation)
 3. `fetchedAt` is automatically set to `LocalDateTime.now()`
-4. The rate is persisted with a unique database constraint on the currency pair
+4. Multiple rates for the same pair are allowed — historical data is preserved
 
 When conversion is requested:
 1. Codes are normalized case-insensitively
-2. Same-currency conversions return the original amount immediately
-3. Cross-currency conversions use `BigDecimal`
+2. Both currencies are validated to exist even for same-currency conversions
+3. Cross-currency conversions use the **most recently fetched** rate for the pair
 4. The result is rounded to 2 decimal places with `RoundingMode.HALF_UP`
 
 ## Tests
 
-81 tests across all layers, all passing (75 existing + 6 new security integration tests from M3).
+72 tests across all layers, all passing (57 unit + 15 integration).
 
 | Layer | Test Class | Tests | Approach |
 |-------|------------|-------|----------|
 | Repository | `CurrencyRepositoryTest` | 9 | `@DataJpaTest`, embedded H2 |
-| Repository | `ExchangeRateRepositoryTest` | 9 | `@DataJpaTest`, embedded H2 |
 | Service | `CurrencyServiceTest` | 6 | `@ExtendWith(MockitoExtension.class)`, mocked repository + metrics |
 | Service | `ExchangeRateServiceTest` | 9 | `@ExtendWith(MockitoExtension.class)`, mocked repositories + metrics |
 | Facade | `CurrencyFacadeTest` | 6 | `@ExtendWith(MockitoExtension.class)`, mocked service + mapper + audit client |
@@ -338,13 +338,14 @@ mvn verify -pl currency-service
 The service uses Spring Data JPA with an H2 in-memory database. Schema is managed exclusively by Liquibase (M3); Hibernate runs in `validate` mode.
 
 - `Currency.code` is unique and non-null
-- `ExchangeRate` has a unique constraint on `(from_currency_code, to_currency_code)`
-- Exchange rates are stored with a `fetchedAt` timestamp
+- `ExchangeRate.fromCurrency` and `toCurrency` are `@ManyToOne` FK references to `Currency` (joined on `code`)
+- Multiple exchange rates for the same currency pair are allowed — historical rates are preserved
+- Exchange rates are stored with a `fetchedAt` timestamp; conversions always use the most recently fetched rate
 - Repository lookups are case-insensitive for currency codes and exchange-rate pairs
 
 Custom repository methods:
 - `CurrencyRepository`: `findByCodeIgnoreCase`, `findByNameContainingIgnoreCase`
-- `ExchangeRateRepository`: `findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase`, `findByFromCurrencyCodeIgnoreCase`, `findByToCurrencyCodeIgnoreCase`
+- `ExchangeRateRepository`: `findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc`, `findByFromCurrency_CodeIgnoreCase`, `findByToCurrency_CodeIgnoreCase`
 
 ## Configuration
 
