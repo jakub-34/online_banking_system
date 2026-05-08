@@ -1,5 +1,6 @@
 package cz.muni.fi.pa165.banking.currency.listeners;
 
+import cz.muni.fi.pa165.banking.currency.data.model.Currency;
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
 import cz.muni.fi.pa165.banking.currency.integration.dto.CurrencyOperationResponse;
@@ -38,8 +39,8 @@ class CurrencyOperationMessageListenerTest {
     @Test
     void getExchangeRateRequest_returnsRateResponse() throws Exception {
         ExchangeRate exchangeRate = new ExchangeRate();
-        exchangeRate.setFromCurrencyCode("CZK");
-        exchangeRate.setToCurrencyCode("EUR");
+        exchangeRate.setFromCurrency(new Currency("CZK", "Czech Koruna", "Kč"));
+        exchangeRate.setToCurrency(new Currency("EUR", "Euro", "€"));
         exchangeRate.setRate(new BigDecimal("0.04"));
 
         when(exchangeRateService.findByFromAndTo("CZK", "EUR")).thenReturn(exchangeRate);

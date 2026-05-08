@@ -29,14 +29,14 @@ public class ExchangeRateRestController {
         return ResponseEntity.ok(exchangeRateFacade.findById(id));
     }
 
-    @GetMapping
+    @GetMapping(params = {"from", "to"})
     public ResponseEntity<ExchangeRateDto> findByFromAndTo(
             @RequestParam("from") String fromCurrencyCode,
             @RequestParam("to") String toCurrencyCode) {
         return ResponseEntity.ok(exchangeRateFacade.findByFromAndTo(fromCurrencyCode, toCurrencyCode));
     }
 
-    @GetMapping(path = "/all")
+    @GetMapping
     public List<ExchangeRateDto> findAll() {
         return exchangeRateFacade.findAll();
     }

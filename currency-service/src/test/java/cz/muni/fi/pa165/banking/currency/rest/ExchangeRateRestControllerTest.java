@@ -83,7 +83,7 @@ class ExchangeRateRestControllerTest {
     void findAll_ReturnsOkAndListOfDtos() throws Exception {
         Mockito.when(exchangeRateFacade.findAll()).thenReturn(List.of(rateDto));
 
-        mockMvc.perform(get("/exchange-rates/all")
+        mockMvc.perform(get("/exchange-rates")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_read")))
                         .accept(MediaType.APPLICATION_JSON_VALUE))
                 .andExpect(status().isOk())

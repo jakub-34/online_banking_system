@@ -100,6 +100,7 @@ class ExchangeRateIntegrationIT {
     @Test
     void convert_sameCurrency_returnsOriginalAmount() throws Exception {
         String code = uniqueCode("S");
+        createCurrency(code);
 
         mockMvc.perform(post("/exchange-rates/convert")
                         .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write")))

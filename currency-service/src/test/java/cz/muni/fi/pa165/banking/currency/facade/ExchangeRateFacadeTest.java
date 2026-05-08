@@ -84,14 +84,13 @@ class ExchangeRateFacadeTest {
 
     @Test
     void save_MapsAndSavesAndReturnsDto() {
-        when(exchangeRateMapper.mapToEntity(rateCreateDto)).thenReturn(rate);
-        when(exchangeRateService.save(rate)).thenReturn(rate);
+        when(exchangeRateService.save(rateCreateDto)).thenReturn(rate);
         when(exchangeRateMapper.mapToDto(rate)).thenReturn(rateDto);
 
         ExchangeRateDto result = exchangeRateFacade.save(rateCreateDto);
 
         assertThat(result).isNotNull();
-        verify(exchangeRateService).save(rate);
+        verify(exchangeRateService).save(rateCreateDto);
         verify(auditClient).logAction(
                 "CURRENCY",
                 rate.getId(),
@@ -131,8 +130,7 @@ class ExchangeRateFacadeTest {
 
     @Test
     void save_WhenAuditFails_PropagatesException() {
-        when(exchangeRateMapper.mapToEntity(rateCreateDto)).thenReturn(rate);
-        when(exchangeRateService.save(rate)).thenReturn(rate);
+        when(exchangeRateService.save(rateCreateDto)).thenReturn(rate);
         doThrow(new RuntimeException("broker unavailable")).when(auditClient).logAction(
                 "CURRENCY",
                 rate.getId(),
@@ -144,7 +142,6 @@ class ExchangeRateFacadeTest {
                 .isInstanceOf(RuntimeException.class)
                 .hasMessageContaining("broker unavailable");
 
-        verify(exchangeRateMapper).mapToEntity(rateCreateDto);
-        verify(exchangeRateService).save(rate);
+        verify(exchangeRateService).save(rateCreateDto);
     }
 }

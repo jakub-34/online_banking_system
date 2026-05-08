@@ -28,10 +28,14 @@
                 <constraints primaryKey="true" nullable="false"/>
             </column>
             <column name="from_currency_code" type="VARCHAR(10)">
-                <constraints nullable="false"/>
+                <constraints nullable="false"
+                             foreignKeyName="fk_exchange_rates_from_currency"
+                             references="currencies(code)"/>
             </column>
             <column name="to_currency_code" type="VARCHAR(10)">
-                <constraints nullable="false"/>
+                <constraints nullable="false"
+                             foreignKeyName="fk_exchange_rates_to_currency"
+                             references="currencies(code)"/>
             </column>
             <column name="rate" type="DECIMAL(19,6)">
                 <constraints nullable="false"/>
@@ -40,11 +44,6 @@
                 <constraints nullable="false"/>
             </column>
         </createTable>
-
-        <addUniqueConstraint
-                tableName="exchange_rates"
-                columnNames="from_currency_code, to_currency_code"
-                constraintName="uq_exchange_rates_from_to"/>
     </changeSet>
 
 </databaseChangeLog>
