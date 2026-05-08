@@ -7,21 +7,20 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 
 @Entity
-@Table(
-        name = "exchange_rates",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"from_currency_code", "to_currency_code"})
-)
+@Table(name = "exchange_rates")
 public class ExchangeRate {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "from_currency_code", nullable = false)
-    private String fromCurrencyCode;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "from_currency_code", referencedColumnName = "code", nullable = false)
+    private Currency fromCurrency;
 
-    @Column(name = "to_currency_code", nullable = false)
-    private String toCurrencyCode;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "to_currency_code", referencedColumnName = "code", nullable = false)
+    private Currency toCurrency;
 
     @Column(nullable = false)
     private BigDecimal rate;
@@ -40,20 +39,28 @@ public class ExchangeRate {
         this.id = id;
     }
 
-    public String getFromCurrencyCode() {
-        return fromCurrencyCode;
+    public Currency getFromCurrency() {
+        return fromCurrency;
     }
 
-    public void setFromCurrencyCode(String fromCurrencyCode) {
-        this.fromCurrencyCode = fromCurrencyCode;
+    public void setFromCurrency(Currency fromCurrency) {
+        this.fromCurrency = fromCurrency;
+    }
+
+    public Currency getToCurrency() {
+        return toCurrency;
+    }
+
+    public void setToCurrency(Currency toCurrency) {
+        this.toCurrency = toCurrency;
+    }
+
+    public String getFromCurrencyCode() {
+        return fromCurrency != null ? fromCurrency.getCode() : null;
     }
 
     public String getToCurrencyCode() {
-        return toCurrencyCode;
-    }
-
-    public void setToCurrencyCode(String toCurrencyCode) {
-        this.toCurrencyCode = toCurrencyCode;
+        return toCurrency != null ? toCurrency.getCode() : null;
     }
 
     public BigDecimal getRate() {
@@ -89,8 +96,8 @@ public class ExchangeRate {
     public String toString() {
         return "ExchangeRate{" +
                 "id=" + id +
-                ", fromCurrencyCode='" + fromCurrencyCode + '\'' +
-                ", toCurrencyCode='" + toCurrencyCode + '\'' +
+                ", fromCurrencyCode='" + getFromCurrencyCode() + '\'' +
+                ", toCurrencyCode='" + getToCurrencyCode() + '\'' +
                 ", rate=" + rate +
                 ", fetchedAt=" + fetchedAt +
                 '}';
