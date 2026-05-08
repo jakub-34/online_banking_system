@@ -1,9 +1,12 @@
 """
 Showcase scenario for the PA165 banking system.
 
-Three user behaviours:
+Four user behaviours:
   - Onboarder:  creates customers (high write rate). Drives `account_customers_created`.
   - DailyUser:  reads customers, opens accounts, performs credit/debit cycles.
+  - Trader:     deposits, withdraws, and transfers via transaction-service.
+                Drives `transaction_deposits_total`, `transaction_withdrawals_total`,
+                `transaction_transfers_total`.
   - Auditor:    polls the audit-service for logs.
 
 The OAuth2 access token is read from the BANKING_TOKEN env var. Obtain a token
@@ -11,7 +14,13 @@ via the seminar OAuth2 client (client_id=d57b3a8f-...; scopes test_read test_wri
 and export it before running:
 
     export BANKING_TOKEN=eyJ...
-    locust -f showcase/locustfile.py --host http://localhost:8081 --headless -u 30 -r 5 -t 2m
+    locust -f showcase/locustfile.py --headless -u 30 -r 5 -t 2m
+
+Do NOT pass `--host` on the CLI: it overrides the per-class `host` attribute
+and would funnel every request to one port (typically :8081, account-service).
+As a defensive fallback, every task here also targets an absolute URL
+(`f"{TRANSACTION_HOST}/api/v1/..."` etc.) so accidental `--host` use does not
+misroute Trader/Auditor traffic.
 
 While the run is in progress, watch the Grafana dashboard at
 http://localhost:3000/d/banking-overview to see the rates climb.
@@ -19,7 +28,9 @@ http://localhost:3000/d/banking-overview to see the rates climb.
 Expected outcome with -u 30 over 2 minutes:
   * /customers POST p95 < 250 ms
   * Several hundred new customers and accounts in the seed DB
-  * Audit log count climbs steadily as account-service forwards events
+  * transaction-service deposit/withdraw/transfer rates climb during the run
+  * Audit log count climbs steadily as account-service and transaction-service
+    forward events
   * No 5xx responses; 401/403 indicate a missing/insufficient token
 """
 
@@ -32,8 +43,14 @@ from typing import Any
 from locust import HttpUser, between, events, task
 
 ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
+TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
 TOKEN = os.environ.get("BANKING_TOKEN", "")
+
+# Seeded account ids from account-service Liquibase (002_seed_data.xml).
+# Frozen (6) and closed (8) accounts are excluded — credit/debit on those
+# is rejected by account-service and would inflate the failure counter.
+SEEDED_ACTIVE_ACCOUNT_IDS = [1, 2, 3, 4, 5, 7, 9, 10]
 
 CZECH_FIRST_NAMES = ["Adam", "Eva", "Martin", "Petra", "Tomas", "Lucia", "Jan", "Hana", "Pavel", "Klara"]
 CZECH_LAST_NAMES = ["Novak", "Svoboda", "Horak", "Kovac", "Dvorak", "Polak", "Mares", "Vesely", "Bartos", "Cerny"]
@@ -74,7 +91,7 @@ class Onboarder(HttpUser):
     @task
     def create_customer(self):
         with self.client.post(
-            "/api/v1/customers",
+            f"{ACCOUNT_HOST}/api/v1/customers",
             json=random_customer_payload(),
             headers=auth_headers(),
             catch_response=True,
@@ -94,7 +111,7 @@ class DailyUser(HttpUser):
     @task(3)
     def list_customers(self):
         with self.client.get(
-            "/api/v1/customers",
+            f"{ACCOUNT_HOST}/api/v1/customers",
             headers=auth_headers(),
             catch_response=True,
             name="GET /customers",
@@ -115,7 +132,7 @@ class DailyUser(HttpUser):
             "currency_code": random.choice(["CZK", "EUR", "USD"]),
         }
         self.client.post(
-            "/api/v1/accounts",
+            f"{ACCOUNT_HOST}/api/v1/accounts",
             json=payload,
             headers=auth_headers(),
             name="POST /accounts",
@@ -127,7 +144,7 @@ class DailyUser(HttpUser):
             return
         customer_id = random.choice(DailyUser.customer_ids)
         accounts_response = self.client.get(
-            f"/api/v1/accounts?customerId={customer_id}",
+            f"{ACCOUNT_HOST}/api/v1/accounts?customerId={customer_id}",
             headers=auth_headers(),
             name="GET /accounts?customerId",
         )
@@ -140,16 +157,66 @@ class DailyUser(HttpUser):
         account = random.choice(active)
         amount = round(random.uniform(10, 500), 2)
         self.client.put(
-            f"/api/v1/accounts/{account['id']}/credit",
+            f"{ACCOUNT_HOST}/api/v1/accounts/{account['id']}/credit",
             json={"amount": amount},
             headers=auth_headers(),
             name="PUT /accounts/{id}/credit",
         )
         self.client.put(
-            f"/api/v1/accounts/{account['id']}/debit",
+            f"{ACCOUNT_HOST}/api/v1/accounts/{account['id']}/debit",
             json={"amount": round(amount / 2, 2)},
             headers=auth_headers(),
             name="PUT /accounts/{id}/debit",
+        )
+
+
+class Trader(HttpUser):
+    """Drives transaction-service: deposits, withdrawals, transfers."""
+    weight = 2
+    wait_time = between(1, 2)
+    host = TRANSACTION_HOST
+
+    @task(4)
+    def deposit(self):
+        account_id = random.choice(SEEDED_ACTIVE_ACCOUNT_IDS)
+        self.client.post(
+            f"{TRANSACTION_HOST}/api/v1/transactions/deposit",
+            json={"account_id": account_id, "amount": round(random.uniform(50, 1000), 2)},
+            headers=auth_headers(),
+            name="POST /transactions/deposit",
+        )
+
+    @task(2)
+    def withdraw(self):
+        account_id = random.choice(SEEDED_ACTIVE_ACCOUNT_IDS)
+        self.client.post(
+            f"{TRANSACTION_HOST}/api/v1/transactions/withdraw",
+            json={"account_id": account_id, "amount": round(random.uniform(5, 100), 2)},
+            headers=auth_headers(),
+            name="POST /transactions/withdraw",
+        )
+
+    @task(3)
+    def transfer(self):
+        source_id, dest_id = random.sample(SEEDED_ACTIVE_ACCOUNT_IDS, 2)
+        self.client.post(
+            f"{TRANSACTION_HOST}/api/v1/transactions/transfer",
+            json={
+                "source_account_id": source_id,
+                "destination_account_id": dest_id,
+                "amount": round(random.uniform(10, 200), 2),
+            },
+            headers=auth_headers(),
+            name="POST /transactions/transfer",
+        )
+
+    @task(2)
+    def list_transactions_for_account(self):
+        account_id = random.choice(SEEDED_ACTIVE_ACCOUNT_IDS)
+        self.client.get(
+            f"{TRANSACTION_HOST}/api/v1/transactions/account/{account_id}",
+            headers=auth_headers(),
+            name="GET /transactions/account/{id}",
         )
 
 
@@ -162,7 +229,7 @@ class Auditor(HttpUser):
     @task
     def poll_audit_logs(self):
         self.client.get(
-            "/api/v1/audit-logs",
+            f"{AUDIT_HOST}/api/v1/audit-logs",
             headers=auth_headers(),
             name="GET /audit-logs",
         )

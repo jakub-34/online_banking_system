@@ -87,6 +87,34 @@ class TransactionRepositoryTest {
         assertEquals(5L, result.get(0).getSourceAccountId());
     }
 
+    @Test
+    void save_assignsGeneratedId() {
+        Transaction t = transaction(TransactionType.DEPOSIT, null, 1L, TransactionStatus.COMPLETED, LocalDateTime.now());
+
+        Transaction saved = transactionRepository.save(t);
+
+        assertEquals(TransactionType.DEPOSIT, saved.getType());
+        org.assertj.core.api.Assertions.assertThat(saved.getId()).isNotNull();
+    }
+
+    @Test
+    void findById_existing_returnsPresent() {
+        Transaction t = transactionRepository.save(transaction(
+                TransactionType.WITHDRAWAL, 3L, null, TransactionStatus.COMPLETED, LocalDateTime.now()));
+
+        org.assertj.core.api.Assertions.assertThat(transactionRepository.findById(t.getId())).isPresent();
+    }
+
+    @Test
+    void deleteAllInBatch_emptiesTable() {
+        transactionRepository.save(transaction(TransactionType.DEPOSIT, null, 1L, TransactionStatus.COMPLETED, LocalDateTime.now()));
+        transactionRepository.save(transaction(TransactionType.WITHDRAWAL, 1L, null, TransactionStatus.COMPLETED, LocalDateTime.now()));
+
+        transactionRepository.deleteAllInBatch();
+
+        org.assertj.core.api.Assertions.assertThat(transactionRepository.count()).isZero();
+    }
+
     private Transaction transaction(TransactionType type,
                                     Long sourceAccountId,
                                     Long destinationAccountId,
