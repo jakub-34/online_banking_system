@@ -14,7 +14,7 @@
         <insert tableName="currencies">
             <column name="code" value="EUR"/>
             <column name="name" value="Euro"/>
-            <column name="symbol" value="€"/>
+            <column name="symbol" value="&#8364;"/>
         </insert>
         <insert tableName="currencies">
             <column name="code" value="USD"/>
@@ -24,12 +24,12 @@
         <insert tableName="currencies">
             <column name="code" value="CZK"/>
             <column name="name" value="Czech Koruna"/>
-            <column name="symbol" value="Kč"/>
+            <column name="symbol" value="K&#269;"/>
         </insert>
         <insert tableName="currencies">
             <column name="code" value="GBP"/>
             <column name="name" value="British Pound"/>
-            <column name="symbol" value="£"/>
+            <column name="symbol" value="&#163;"/>
         </insert>
         <insert tableName="currencies">
             <column name="code" value="CHF"/>
@@ -39,12 +39,12 @@
         <insert tableName="currencies">
             <column name="code" value="JPY"/>
             <column name="name" value="Japanese Yen"/>
-            <column name="symbol" value="¥"/>
+            <column name="symbol" value="&#165;"/>
         </insert>
         <insert tableName="currencies">
             <column name="code" value="PLN"/>
             <column name="name" value="Polish Zloty"/>
-            <column name="symbol" value="zł"/>
+            <column name="symbol" value="z&#322;"/>
         </insert>
         <insert tableName="currencies">
             <column name="code" value="HUF"/>

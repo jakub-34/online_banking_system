@@ -33,6 +33,7 @@ from locust import HttpUser, between, events, task
 
 ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
 AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
+CURRENCY_HOST = os.environ.get("CURRENCY_HOST", "http://localhost:8083")
 TOKEN = os.environ.get("BANKING_TOKEN", "")
 
 CZECH_FIRST_NAMES = ["Adam", "Eva", "Martin", "Petra", "Tomas", "Lucia", "Jan", "Hana", "Pavel", "Klara"]
@@ -150,6 +151,52 @@ class DailyUser(HttpUser):
             json={"amount": round(amount / 2, 2)},
             headers=auth_headers(),
             name="PUT /accounts/{id}/debit",
+        )
+
+
+class CurrencyExplorer(HttpUser):
+    """Exchange rate lookups and currency conversions. Drives currency_conversions_performed."""
+    weight = 2
+    wait_time = between(1, 3)
+    host = CURRENCY_HOST
+
+    PAIRS = [
+        ("EUR", "CZK"), ("CZK", "EUR"),
+        ("EUR", "USD"), ("USD", "EUR"),
+        ("GBP", "EUR"), ("EUR", "GBP"),
+        ("CHF", "EUR"), ("EUR", "CHF"),
+    ]
+
+    @task(3)
+    def get_exchange_rate(self):
+        from_code, to_code = random.choice(self.PAIRS)
+        self.client.get(
+            f"/api/v1/exchange-rates?from={from_code}&to={to_code}",
+            headers=auth_headers(),
+            name="GET /exchange-rates?from=&to=",
+        )
+
+    @task(3)
+    def convert_amount(self):
+        from_code, to_code = random.choice(self.PAIRS)
+        amount = round(random.uniform(100, 10000), 2)
+        self.client.post(
+            "/api/v1/exchange-rates/convert",
+            json={
+                "from_currency_code": from_code,
+                "to_currency_code": to_code,
+                "amount": amount,
+            },
+            headers=auth_headers(),
+            name="POST /exchange-rates/convert",
+        )
+
+    @task(1)
+    def list_all_rates(self):
+        self.client.get(
+            "/api/v1/exchange-rates",
+            headers=auth_headers(),
+            name="GET /exchange-rates",
         )
 
 
