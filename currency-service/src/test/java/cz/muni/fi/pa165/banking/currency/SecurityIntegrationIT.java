@@ -75,6 +75,32 @@ class SecurityIntegrationIT {
     }
 
     @Test
+    void adminSeed_noToken_returns401() throws Exception {
+        mockMvc.perform(post("/admin/seed")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminSeed_withReadScopeOnly_returns403() throws Exception {
+        mockMvc.perform(post("/admin/seed")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_read"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminSeed_withWriteScope_returns204() throws Exception {
+        mockMvc.perform(post("/admin/seed")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write"))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void adminClear_withWriteScope_returns204() throws Exception {
+        mockMvc.perform(delete("/admin/data")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_test_write"))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void actuatorHealth_isPublic() throws Exception {
         mockMvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }

@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/exchange-rates/**").hasAuthority(WRITE_SCOPE)
                         .requestMatchers(HttpMethod.DELETE, "/currencies/**").hasAuthority(WRITE_SCOPE)
                         .requestMatchers(HttpMethod.DELETE, "/exchange-rates/**").hasAuthority(WRITE_SCOPE)
+                        .requestMatchers("/admin/**").hasAuthority(WRITE_SCOPE)
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
