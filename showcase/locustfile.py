@@ -45,6 +45,7 @@ from typing import Any
 from locust import HttpUser, between, events, task
 
 ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
+TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
 CURRENCY_HOST = os.environ.get("CURRENCY_HOST", "http://localhost:8083")
 TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
@@ -91,7 +92,7 @@ class Onboarder(HttpUser):
     @task
     def create_customer(self):
         with self.client.post(
-            "/api/v1/customers",
+            f"{ACCOUNT_HOST}/api/v1/customers",
             json=random_customer_payload(),
             headers=auth_headers(),
             catch_response=True,
@@ -111,7 +112,7 @@ class DailyUser(HttpUser):
     @task(3)
     def list_customers(self):
         with self.client.get(
-            "/api/v1/customers",
+            f"{ACCOUNT_HOST}/api/v1/customers",
             headers=auth_headers(),
             catch_response=True,
             name="GET /customers",
@@ -132,7 +133,7 @@ class DailyUser(HttpUser):
             "currency_code": random.choice(["CZK", "EUR", "USD"]),
         }
         self.client.post(
-            "/api/v1/accounts",
+            f"{ACCOUNT_HOST}/api/v1/accounts",
             json=payload,
             headers=auth_headers(),
             name="POST /accounts",
@@ -144,7 +145,7 @@ class DailyUser(HttpUser):
             return
         customer_id = random.choice(DailyUser.customer_ids)
         accounts_response = self.client.get(
-            f"/api/v1/accounts?customerId={customer_id}",
+            f"{ACCOUNT_HOST}/api/v1/accounts?customerId={customer_id}",
             headers=auth_headers(),
             name="GET /accounts?customerId",
         )
@@ -157,13 +158,13 @@ class DailyUser(HttpUser):
         account = random.choice(active)
         amount = round(random.uniform(10, 500), 2)
         self.client.put(
-            f"/api/v1/accounts/{account['id']}/credit",
+            f"{ACCOUNT_HOST}/api/v1/accounts/{account['id']}/credit",
             json={"amount": amount},
             headers=auth_headers(),
             name="PUT /accounts/{id}/credit",
         )
         self.client.put(
-            f"/api/v1/accounts/{account['id']}/debit",
+            f"{ACCOUNT_HOST}/api/v1/accounts/{account['id']}/debit",
             json={"amount": round(amount / 2, 2)},
             headers=auth_headers(),
             name="PUT /accounts/{id}/debit",
@@ -275,7 +276,7 @@ class Auditor(HttpUser):
     @task
     def poll_audit_logs(self):
         self.client.get(
-            "/api/v1/audit-logs",
+            f"{AUDIT_HOST}/api/v1/audit-logs",
             headers=auth_headers(),
             name="GET /audit-logs",
         )

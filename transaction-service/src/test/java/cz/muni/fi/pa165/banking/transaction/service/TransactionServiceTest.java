@@ -8,6 +8,7 @@ import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
+import cz.muni.fi.pa165.banking.transaction.metrics.TransactionMetricsService;
 import cz.muni.fi.pa165.banking.transaction.util.TestDataFactory;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,6 +25,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -43,6 +45,9 @@ class TransactionServiceTest {
 
     @Mock
     private ObjectMapper objectMapper;
+
+    @Mock
+    private TransactionMetricsService metrics;
 
     @InjectMocks
     private TransactionService transactionService;
@@ -189,5 +194,35 @@ class TransactionServiceTest {
         List<Transaction> result = transactionService.getTransactionsForAccount(1L);
 
         assertTrue(result.isEmpty());
+    }
+
+    @Test
+    void createDeposit_success_incrementsDepositCounter() {
+        when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
+        when(transactionRepository.save(any(Transaction.class))).thenAnswer(i -> {
+            Transaction t = i.getArgument(0);
+            t.setId(100L);
+            return t;
+        });
+
+        transactionService.createDeposit(1L, new BigDecimal("100"));
+
+        verify(metrics).depositPerformed();
+        verify(metrics, never()).transactionFailed();
+    }
+
+    @Test
+    void createTransfer_clientFails_incrementsFailureCounter() {
+        when(accountClient.getAccount(1L)).thenReturn(sourceAccount);
+        when(accountClient.getAccount(2L)).thenReturn(destAccount);
+        doThrow(new IllegalStateException("Account JMS call failed"))
+                .when(accountClient).debit(eq(1L), any(BigDecimal.class));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                transactionService.createTransfer(1L, 2L, TestDataFactory.AMOUNT_100))
+                .isInstanceOf(IllegalStateException.class);
+
+        verify(metrics).transactionFailed();
+        verify(metrics, never()).transferPerformed();
     }
 }

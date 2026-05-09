@@ -10,6 +10,7 @@ import cz.muni.fi.pa165.banking.transaction.integration.CurrencyClient;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AuditLogDto;
 import cz.muni.fi.pa165.banking.transaction.integration.dto.AccountDto;
 import cz.muni.fi.pa165.banking.transaction.messaging.AuditLogMessageProducer;
+import cz.muni.fi.pa165.banking.transaction.metrics.TransactionMetricsService;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,18 +37,21 @@ public class TransactionService {
     private final CurrencyClient currencyClient;
     private final AuditLogMessageProducer auditLogMessageProducer;
     private final ObjectMapper objectMapper;
+    private final TransactionMetricsService metrics;
 
     @Autowired
     public TransactionService(TransactionRepository transactionRepository,
                               AccountClient accountClient,
                               CurrencyClient currencyClient,
                               AuditLogMessageProducer auditLogMessageProducer,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              TransactionMetricsService metrics) {
         this.transactionRepository = transactionRepository;
         this.accountClient = accountClient;
         this.currencyClient = currencyClient;
         this.auditLogMessageProducer = auditLogMessageProducer;
         this.objectMapper = objectMapper;
+        this.metrics = metrics;
     }
 
     @Transactional(readOnly = true)
@@ -67,79 +71,97 @@ public class TransactionService {
 
     @Transactional
     public Transaction createDeposit(Long accountId, BigDecimal amount) {
-        AccountDto account = accountClient.getAccount(accountId);
-        
-        accountClient.credit(accountId, amount);
-        
-        Transaction t = new Transaction();
-        t.setType(TransactionType.DEPOSIT);
-        t.setDestinationAccountId(accountId);
-        t.setAmount(amount);
-        t.setCurrency(account.getCurrencyCode());
-        t.setConvertedAmount(amount);
-        t.setExchangeRate(BigDecimal.ONE);
-        t.setStatus(TransactionStatus.COMPLETED);
-        t.setTimestamp(LocalDateTime.now());
-        Transaction saved = transactionRepository.save(t);
-        logTransaction(saved);
-        return saved;
+        try {
+            AccountDto account = accountClient.getAccount(accountId);
+
+            accountClient.credit(accountId, amount);
+
+            Transaction t = new Transaction();
+            t.setType(TransactionType.DEPOSIT);
+            t.setDestinationAccountId(accountId);
+            t.setAmount(amount);
+            t.setCurrency(account.getCurrencyCode());
+            t.setConvertedAmount(amount);
+            t.setExchangeRate(BigDecimal.ONE);
+            t.setStatus(TransactionStatus.COMPLETED);
+            t.setTimestamp(LocalDateTime.now());
+            Transaction saved = transactionRepository.save(t);
+            logTransaction(saved);
+            metrics.depositPerformed();
+            return saved;
+        } catch (RuntimeException e) {
+            metrics.transactionFailed();
+            throw e;
+        }
     }
 
     @Transactional
     public Transaction createWithdraw(Long accountId, BigDecimal amount) {
-        AccountDto account = accountClient.getAccount(accountId);
+        try {
+            AccountDto account = accountClient.getAccount(accountId);
 
-        accountClient.debit(accountId, amount);
-        
-        Transaction t = new Transaction();
-        t.setType(TransactionType.WITHDRAWAL);
-        t.setSourceAccountId(accountId);
-        t.setAmount(amount);
-        t.setCurrency(account.getCurrencyCode());
-        t.setConvertedAmount(amount);
-        t.setExchangeRate(BigDecimal.ONE);
-        t.setStatus(TransactionStatus.COMPLETED);
-        t.setTimestamp(LocalDateTime.now());
-        Transaction saved = transactionRepository.save(t);
-        logTransaction(saved);
-        return saved;
+            accountClient.debit(accountId, amount);
+
+            Transaction t = new Transaction();
+            t.setType(TransactionType.WITHDRAWAL);
+            t.setSourceAccountId(accountId);
+            t.setAmount(amount);
+            t.setCurrency(account.getCurrencyCode());
+            t.setConvertedAmount(amount);
+            t.setExchangeRate(BigDecimal.ONE);
+            t.setStatus(TransactionStatus.COMPLETED);
+            t.setTimestamp(LocalDateTime.now());
+            Transaction saved = transactionRepository.save(t);
+            logTransaction(saved);
+            metrics.withdrawalPerformed();
+            return saved;
+        } catch (RuntimeException e) {
+            metrics.transactionFailed();
+            throw e;
+        }
     }
 
     @Transactional
     public Transaction createTransfer(Long sourceId, Long destId, BigDecimal amount) {
-        if (sourceId.equals(destId)) {
-            throw new IllegalArgumentException("Source and destination accounts must be different");
+        try {
+            if (sourceId.equals(destId)) {
+                throw new IllegalArgumentException("Source and destination accounts must be different");
+            }
+
+            AccountDto sourceAccount = accountClient.getAccount(sourceId);
+            AccountDto destAccount = accountClient.getAccount(destId);
+
+            BigDecimal exchangeRate = BigDecimal.ONE;
+            BigDecimal convertedAmount = amount;
+
+            if (!sourceAccount.getCurrencyCode().equals(destAccount.getCurrencyCode())) {
+                exchangeRate = currencyClient.getExchangeRate(sourceAccount.getCurrencyCode(), destAccount.getCurrencyCode());
+                convertedAmount = amount.multiply(exchangeRate);
+            }
+
+            // Perform transfer
+            accountClient.debit(sourceId, amount);
+            accountClient.credit(destId, convertedAmount);
+
+            Transaction t = new Transaction();
+            t.setType(TransactionType.TRANSFER);
+            t.setSourceAccountId(sourceId);
+            t.setDestinationAccountId(destId);
+            t.setAmount(amount);
+            t.setCurrency(sourceAccount.getCurrencyCode());
+            t.setConvertedAmount(convertedAmount);
+            t.setExchangeRate(exchangeRate);
+            t.setStatus(TransactionStatus.COMPLETED);
+            t.setTimestamp(LocalDateTime.now());
+
+            Transaction saved = transactionRepository.save(t);
+            logTransaction(saved);
+            metrics.transferPerformed();
+            return saved;
+        } catch (RuntimeException e) {
+            metrics.transactionFailed();
+            throw e;
         }
-
-        AccountDto sourceAccount = accountClient.getAccount(sourceId);
-        AccountDto destAccount = accountClient.getAccount(destId);
-
-        BigDecimal exchangeRate = BigDecimal.ONE;
-        BigDecimal convertedAmount = amount;
-
-        if (!sourceAccount.getCurrencyCode().equals(destAccount.getCurrencyCode())) {
-            exchangeRate = currencyClient.getExchangeRate(sourceAccount.getCurrencyCode(), destAccount.getCurrencyCode());
-            convertedAmount = amount.multiply(exchangeRate);
-        }
-
-        // Perform transfer
-        accountClient.debit(sourceId, amount);
-        accountClient.credit(destId, convertedAmount);
-
-        Transaction t = new Transaction();
-        t.setType(TransactionType.TRANSFER);
-        t.setSourceAccountId(sourceId);
-        t.setDestinationAccountId(destId);
-        t.setAmount(amount);
-        t.setCurrency(sourceAccount.getCurrencyCode());
-        t.setConvertedAmount(convertedAmount);
-        t.setExchangeRate(exchangeRate);
-        t.setStatus(TransactionStatus.COMPLETED);
-        t.setTimestamp(LocalDateTime.now());
-        
-        Transaction saved = transactionRepository.save(t);
-        logTransaction(saved);
-        return saved;
     }
 
     private void logTransaction(Transaction t) {

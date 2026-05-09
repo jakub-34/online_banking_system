@@ -1,0 +1,39 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1
+    driverClassName: org.h2.Driver
+    username: sa
+    password: password
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  liquibase:
+    enabled: true
+    contexts: seed
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.artemis.autoconfigure.ArtemisAutoConfiguration
+      - org.springframework.boot.jms.autoconfigure.JmsAutoConfiguration
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri:
+
+oauth2:
+  client-id:
+  audience:
+
+audit:
+  queue:
+    name: audit.logs.queue
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
