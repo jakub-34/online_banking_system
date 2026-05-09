@@ -1,17 +1,22 @@
 """
 Showcase scenario for the PA165 banking system.
 
-Three user behaviours:
-  - Onboarder:  creates customers (high write rate). Drives `account_customers_created`.
-  - DailyUser:  reads customers, opens accounts, performs credit/debit cycles.
-  - Auditor:    polls the audit-service for logs.
+Four user behaviours:
+  - Onboarder:        creates customers (high write rate). Drives `account_customers_created`.
+  - DailyUser:        reads customers, opens accounts, performs credit/debit cycles.
+  - CurrencyExplorer: looks up exchange rates and converts amounts. Drives
+                      `currency_conversions_performed`.
+  - Auditor:          polls the audit-service for logs.
 
 The OAuth2 access token is read from the BANKING_TOKEN env var. Obtain a token
 via the seminar OAuth2 client (client_id=d57b3a8f-...; scopes test_read test_write)
 and export it before running:
 
     export BANKING_TOKEN=eyJ...
-    locust -f showcase/locustfile.py --host http://localhost:8081 --headless -u 30 -r 5 -t 2m
+    locust -f showcase/locustfile.py --headless -u 30 -r 5 -t 2m
+
+Do NOT pass --host; each user class sets its own host so all three services are
+targeted correctly.
 
 While the run is in progress, watch the Grafana dashboard at
 http://localhost:3000/d/banking-overview to see the rates climb.
@@ -20,6 +25,7 @@ Expected outcome with -u 30 over 2 minutes:
   * /customers POST p95 < 250 ms
   * Several hundred new customers and accounts in the seed DB
   * Audit log count climbs steadily as account-service forwards events
+  * currency_conversions_performed counter climbs in Grafana
   * No 5xx responses; 401/403 indicate a missing/insufficient token
 """
 
