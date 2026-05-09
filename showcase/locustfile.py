@@ -1,13 +1,15 @@
 """
 Showcase scenario for the PA165 banking system.
 
-Four user behaviours:
-  - Onboarder:  creates customers (high write rate). Drives `account_customers_created`.
-  - DailyUser:  reads customers, opens accounts, performs credit/debit cycles.
-  - Trader:     deposits, withdraws, and transfers via transaction-service.
-                Drives `transaction_deposits_total`, `transaction_withdrawals_total`,
-                `transaction_transfers_total`.
-  - Auditor:    polls the audit-service for logs.
+Five user behaviours:
+  - Onboarder:        creates customers (high write rate). Drives `account_customers_created`.
+  - DailyUser:        reads customers, opens accounts, performs credit/debit cycles.
+  - CurrencyExplorer: looks up exchange rates and converts amounts. Drives
+                      `currency_conversions_performed`.
+  - Trader:           deposits, withdraws, and transfers via transaction-service.
+                      Drives `transaction_deposits_total`, `transaction_withdrawals_total`,
+                      `transaction_transfers_total`.
+  - Auditor:          polls the audit-service for logs.
 
 The OAuth2 access token is read from the BANKING_TOKEN env var. Obtain a token
 via the seminar OAuth2 client (client_id=d57b3a8f-...; scopes test_read test_write)
@@ -28,6 +30,7 @@ http://localhost:3000/d/banking-overview to see the rates climb.
 Expected outcome with -u 30 over 2 minutes:
   * /customers POST p95 < 250 ms
   * Several hundred new customers and accounts in the seed DB
+  * currency_conversions_performed counter climbs in Grafana
   * transaction-service deposit/withdraw/transfer rates climb during the run
   * Audit log count climbs steadily as account-service and transaction-service
     forward events
@@ -37,7 +40,6 @@ Expected outcome with -u 30 over 2 minutes:
 import os
 import random
 import string
-import uuid
 from typing import Any
 
 from locust import HttpUser, between, events, task
@@ -45,12 +47,11 @@ from locust import HttpUser, between, events, task
 ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
 TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
+CURRENCY_HOST = os.environ.get("CURRENCY_HOST", "http://localhost:8083")
+TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 TOKEN = os.environ.get("BANKING_TOKEN", "")
 
-# Seeded account ids from account-service Liquibase (002_seed_data.xml).
-# Frozen (6) and closed (8) accounts are excluded — credit/debit on those
-# is rejected by account-service and would inflate the failure counter.
-SEEDED_ACTIVE_ACCOUNT_IDS = [1, 2, 3, 4, 5, 7, 9, 10]
+SEEDED_ACTIVE_ACCOUNT_IDS = [1, 2, 3]
 
 CZECH_FIRST_NAMES = ["Adam", "Eva", "Martin", "Petra", "Tomas", "Lucia", "Jan", "Hana", "Pavel", "Klara"]
 CZECH_LAST_NAMES = ["Novak", "Svoboda", "Horak", "Kovac", "Dvorak", "Polak", "Mares", "Vesely", "Bartos", "Cerny"]
@@ -167,6 +168,52 @@ class DailyUser(HttpUser):
             json={"amount": round(amount / 2, 2)},
             headers=auth_headers(),
             name="PUT /accounts/{id}/debit",
+        )
+
+
+class CurrencyExplorer(HttpUser):
+    """Exchange rate lookups and currency conversions. Drives currency_conversions_performed."""
+    weight = 2
+    wait_time = between(1, 3)
+    host = CURRENCY_HOST
+
+    PAIRS = [
+        ("EUR", "CZK"), ("CZK", "EUR"),
+        ("EUR", "USD"), ("USD", "EUR"),
+        ("GBP", "EUR"), ("EUR", "GBP"),
+        ("CHF", "EUR"), ("EUR", "CHF"),
+    ]
+
+    @task(3)
+    def get_exchange_rate(self):
+        from_code, to_code = random.choice(self.PAIRS)
+        self.client.get(
+            f"/api/v1/exchange-rates?from={from_code}&to={to_code}",
+            headers=auth_headers(),
+            name="GET /exchange-rates?from=&to=",
+        )
+
+    @task(3)
+    def convert_amount(self):
+        from_code, to_code = random.choice(self.PAIRS)
+        amount = round(random.uniform(100, 10000), 2)
+        self.client.post(
+            "/api/v1/exchange-rates/convert",
+            json={
+                "from_currency_code": from_code,
+                "to_currency_code": to_code,
+                "amount": amount,
+            },
+            headers=auth_headers(),
+            name="POST /exchange-rates/convert",
+        )
+
+    @task(1)
+    def list_all_rates(self):
+        self.client.get(
+            "/api/v1/exchange-rates",
+            headers=auth_headers(),
+            name="GET /exchange-rates",
         )
 
 

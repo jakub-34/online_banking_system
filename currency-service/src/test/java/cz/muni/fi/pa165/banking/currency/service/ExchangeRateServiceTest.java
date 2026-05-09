@@ -1,9 +1,11 @@
 package cz.muni.fi.pa165.banking.currency.service;
 
+import cz.muni.fi.pa165.banking.currency.api.ExchangeRateCreateDto;
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.data.repository.ExchangeRateRepository;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.metrics.CurrencyMetricsService;
 import cz.muni.fi.pa165.banking.currency.util.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +35,9 @@ class ExchangeRateServiceTest {
 
     @Mock
     private CurrencyRepository currencyRepository;
+
+    @Mock
+    private CurrencyMetricsService metrics;
 
     @InjectMocks
     private ExchangeRateService exchangeRateService;
@@ -66,7 +71,7 @@ class ExchangeRateServiceTest {
 
     @Test
     void findByFromAndTo_ExistingCodes_ReturnsExchangeRate() {
-        when(exchangeRateRepository.findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase("CZK", "EUR"))
+        when(exchangeRateRepository.findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc("CZK", "EUR"))
                 .thenReturn(Optional.of(testRate));
 
         ExchangeRate result = exchangeRateService.findByFromAndTo("czk", "eur");
@@ -91,37 +96,37 @@ class ExchangeRateServiceTest {
         when(currencyRepository.findByCodeIgnoreCase("EUR")).thenReturn(Optional.of(TestDataFactory.currencyEur()));
         when(exchangeRateRepository.save(any(ExchangeRate.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        ExchangeRate rateToSave = new ExchangeRate();
-        rateToSave.setFromCurrencyCode("czk");
-        rateToSave.setToCurrencyCode("eur");
-        rateToSave.setRate(new BigDecimal("0.04"));
+        ExchangeRateCreateDto dto = new ExchangeRateCreateDto();
+        dto.setFromCurrencyCode("czk");
+        dto.setToCurrencyCode("eur");
+        dto.setRate(new BigDecimal("0.04"));
 
-        ExchangeRate savedRate = exchangeRateService.save(rateToSave);
+        ExchangeRate savedRate = exchangeRateService.save(dto);
 
         assertThat(savedRate).isNotNull();
-        assertThat(rateToSave.getFetchedAt()).isNotNull();
-        assertThat(rateToSave.getFromCurrencyCode()).isEqualTo("CZK");
-        assertThat(rateToSave.getToCurrencyCode()).isEqualTo("EUR");
-        verify(exchangeRateRepository, times(1)).save(rateToSave);
+        assertThat(savedRate.getFetchedAt()).isNotNull();
+        assertThat(savedRate.getFromCurrencyCode()).isEqualTo("CZK");
+        assertThat(savedRate.getToCurrencyCode()).isEqualTo("EUR");
+        verify(exchangeRateRepository, times(1)).save(any(ExchangeRate.class));
     }
 
     @Test
     void save_missingCurrency_throwsIllegalArgumentException() {
-        ExchangeRate rateToSave = new ExchangeRate();
-        rateToSave.setFromCurrencyCode("CZK");
-        rateToSave.setToCurrencyCode("EUR");
-        rateToSave.setRate(new BigDecimal("0.04"));
+        ExchangeRateCreateDto dto = new ExchangeRateCreateDto();
+        dto.setFromCurrencyCode("CZK");
+        dto.setToCurrencyCode("EUR");
+        dto.setRate(new BigDecimal("0.04"));
 
         when(currencyRepository.findByCodeIgnoreCase("CZK")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> exchangeRateService.save(rateToSave))
+        assertThatThrownBy(() -> exchangeRateService.save(dto))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Currency does not exist with code: CZK");
     }
 
     @Test
     void convert_DifferentCurrencies_CalculatesCorrectlyAndRounds() {
-        when(exchangeRateRepository.findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase("CZK", "EUR"))
+        when(exchangeRateRepository.findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc("CZK", "EUR"))
                 .thenReturn(Optional.of(testRate));
 
         BigDecimal amount = new BigDecimal("100");
@@ -131,14 +136,16 @@ class ExchangeRateServiceTest {
     }
 
     @Test
-    void convert_SameCurrencies_ReturnsOriginalAmountWithoutCallingRepository() {
+    void convert_SameCurrencies_ValidatesCurrencyExistsAndReturnsOriginalAmount() {
         BigDecimal amount = new BigDecimal("100.50");
+        when(currencyRepository.findByCodeIgnoreCase("CZK")).thenReturn(Optional.of(TestDataFactory.currencyCzk()));
 
         BigDecimal result = exchangeRateService.convert("CZK", "czk", amount);
 
         assertThat(result).isEqualTo(new BigDecimal("100.50"));
+        verify(currencyRepository).findByCodeIgnoreCase("CZK");
         verify(exchangeRateRepository, never())
-                .findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase(anyString(), anyString());
+                .findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc(anyString(), anyString());
     }
 
     @Test

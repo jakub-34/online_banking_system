@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <!--
+      Realistic currency and exchange rate seed data (2024-era values).
+      Tagged with context="seed" so tests can opt out via spring.liquibase.contexts=schema.
+    -->
+
+    <changeSet id="002-seed-currencies" author="currency-service" context="seed">
+        <insert tableName="currencies">
+            <column name="code" value="EUR"/>
+            <column name="name" value="Euro"/>
+            <column name="symbol" value="&#8364;"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="USD"/>
+            <column name="name" value="US Dollar"/>
+            <column name="symbol" value="$"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="CZK"/>
+            <column name="name" value="Czech Koruna"/>
+            <column name="symbol" value="K&#269;"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="GBP"/>
+            <column name="name" value="British Pound"/>
+            <column name="symbol" value="&#163;"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="CHF"/>
+            <column name="name" value="Swiss Franc"/>
+            <column name="symbol" value="Fr"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="JPY"/>
+            <column name="name" value="Japanese Yen"/>
+            <column name="symbol" value="&#165;"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="PLN"/>
+            <column name="name" value="Polish Zloty"/>
+            <column name="symbol" value="z&#322;"/>
+        </insert>
+        <insert tableName="currencies">
+            <column name="code" value="HUF"/>
+            <column name="name" value="Hungarian Forint"/>
+            <column name="symbol" value="Ft"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="002-seed-exchange-rates" author="currency-service" context="seed">
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="EUR"/>
+            <column name="to_currency_code" value="CZK"/>
+            <column name="rate" valueNumeric="25.30"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="CZK"/>
+            <column name="to_currency_code" value="EUR"/>
+            <column name="rate" valueNumeric="0.039526"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="EUR"/>
+            <column name="to_currency_code" value="USD"/>
+            <column name="rate" valueNumeric="1.0850"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="USD"/>
+            <column name="to_currency_code" value="EUR"/>
+            <column name="rate" valueNumeric="0.921659"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="GBP"/>
+            <column name="to_currency_code" value="EUR"/>
+            <column name="rate" valueNumeric="1.1680"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="EUR"/>
+            <column name="to_currency_code" value="GBP"/>
+            <column name="rate" valueNumeric="0.856164"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="CHF"/>
+            <column name="to_currency_code" value="EUR"/>
+            <column name="rate" valueNumeric="1.0540"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="EUR"/>
+            <column name="to_currency_code" value="CHF"/>
+            <column name="rate" valueNumeric="0.948764"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="USD"/>
+            <column name="to_currency_code" value="CZK"/>
+            <column name="rate" valueNumeric="23.3180"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="CZK"/>
+            <column name="to_currency_code" value="USD"/>
+            <column name="rate" valueNumeric="0.042886"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="PLN"/>
+            <column name="to_currency_code" value="EUR"/>
+            <column name="rate" valueNumeric="0.2320"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+        <insert tableName="exchange_rates">
+            <column name="from_currency_code" value="EUR"/>
+            <column name="to_currency_code" value="PLN"/>
+            <column name="rate" valueNumeric="4.3103"/>
+            <column name="fetched_at" valueDate="2024-11-01T12:00:00"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

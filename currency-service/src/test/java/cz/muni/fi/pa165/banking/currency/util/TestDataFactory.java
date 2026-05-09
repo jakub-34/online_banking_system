@@ -33,8 +33,8 @@ public class TestDataFactory {
     public static ExchangeRate exchangeRateCzkToEur() {
         ExchangeRate rate = new ExchangeRate();
         rate.setId(RATE_ID);
-        rate.setFromCurrencyCode("CZK");
-        rate.setToCurrencyCode("EUR");
+        rate.setFromCurrency(currencyCzk());
+        rate.setToCurrency(currencyEur());
         rate.setRate(new BigDecimal("0.04"));
         rate.setFetchedAt(LocalDateTime.of(2026, 3, 24, 12, 0));
         return rate;

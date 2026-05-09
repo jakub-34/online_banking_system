@@ -3,6 +3,7 @@ package cz.muni.fi.pa165.banking.currency.service;
 import cz.muni.fi.pa165.banking.currency.data.model.Currency;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.metrics.CurrencyMetricsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +23,9 @@ class CurrencyServiceTest {
 
     @Mock
     private CurrencyRepository currencyRepository;
+
+    @Mock
+    private CurrencyMetricsService metrics;
 
     @InjectMocks
     private CurrencyService currencyService;

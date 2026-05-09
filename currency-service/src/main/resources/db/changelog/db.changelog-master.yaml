@@ -1,0 +1,5 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/changesets/001_schema.xml
+  - include:
+      file: db/changelog/changesets/002_seed_data.xml

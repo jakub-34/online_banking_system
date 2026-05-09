@@ -47,8 +47,7 @@ public class ExchangeRateFacade {
 
     @Transactional
     public ExchangeRateDto save(ExchangeRateCreateDto dto) {
-        ExchangeRate exchangeRate = exchangeRateMapper.mapToEntity(dto);
-        ExchangeRate savedExchangeRate = exchangeRateService.save(exchangeRate);
+        ExchangeRate savedExchangeRate = exchangeRateService.save(dto);
         auditClient.logAction(
                 "CURRENCY",
                 savedExchangeRate.getId(),

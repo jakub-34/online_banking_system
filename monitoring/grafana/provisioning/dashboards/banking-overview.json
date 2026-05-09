@@ -98,7 +98,9 @@
         {"expr": "transaction_transactions_current", "legendFormat": "transactions", "refId": "C"},
         {"expr": "transaction_scheduled_payments_current", "legendFormat": "scheduled payments", "refId": "D"},
         {"expr": "audit_logs_current", "legendFormat": "audit logs", "refId": "E"},
-        {"expr": "audit_alerts_current", "legendFormat": "alerts", "refId": "F"}
+        {"expr": "audit_alerts_current", "legendFormat": "alerts", "refId": "F"},
+        {"expr": "currency_currencies_current", "legendFormat": "currencies", "refId": "G"},
+        {"expr": "currency_rates_current", "legendFormat": "exchange rates", "refId": "H"}
       ],
       "title": "Domain entity counts",
       "type": "timeseries"
@@ -134,8 +136,30 @@
           "unit": "ops"
         }
       },
-      "gridPos": {"h": 9, "w": 24, "x": 0, "y": 24},
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
       "id": 7,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(currency_currencies_created_total[1m])", "legendFormat": "currencies created/s", "refId": "A"},
+        {"expr": "rate(currency_currencies_deleted_total[1m])", "legendFormat": "currencies deleted/s", "refId": "B"},
+        {"expr": "rate(currency_rates_created_total[1m])", "legendFormat": "rates created/s", "refId": "C"},
+        {"expr": "rate(currency_rates_deleted_total[1m])", "legendFormat": "rates deleted/s", "refId": "D"},
+        {"expr": "rate(currency_conversions_performed_total[1m])", "legendFormat": "conversions/s", "refId": "E"}
+      ],
+      "title": "Currency-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "ops"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
+      "id": 8,
       "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
       "targets": [
         {"expr": "rate(transaction_deposits_total[1m])", "legendFormat": "deposits/s", "refId": "A"},
