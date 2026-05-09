@@ -95,10 +95,12 @@
       "targets": [
         {"expr": "account_customers_current", "legendFormat": "customers", "refId": "A"},
         {"expr": "account_accounts_current", "legendFormat": "accounts", "refId": "B"},
-        {"expr": "audit_logs_current", "legendFormat": "audit logs", "refId": "C"},
-        {"expr": "audit_alerts_current", "legendFormat": "alerts", "refId": "D"},
-        {"expr": "currency_currencies_current", "legendFormat": "currencies", "refId": "E"},
-        {"expr": "currency_rates_current", "legendFormat": "exchange rates", "refId": "F"}
+        {"expr": "transaction_transactions_current", "legendFormat": "transactions", "refId": "C"},
+        {"expr": "transaction_scheduled_payments_current", "legendFormat": "scheduled payments", "refId": "D"},
+        {"expr": "audit_logs_current", "legendFormat": "audit logs", "refId": "E"},
+        {"expr": "audit_alerts_current", "legendFormat": "alerts", "refId": "F"},
+        {"expr": "currency_currencies_current", "legendFormat": "currencies", "refId": "G"},
+        {"expr": "currency_rates_current", "legendFormat": "exchange rates", "refId": "H"}
       ],
       "title": "Domain entity counts",
       "type": "timeseries"
@@ -134,7 +136,7 @@
           "unit": "ops"
         }
       },
-      "gridPos": {"h": 9, "w": 24, "x": 0, "y": 24},
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
       "id": 7,
       "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
       "targets": [
@@ -145,6 +147,30 @@
         {"expr": "rate(currency_conversions_performed_total[1m])", "legendFormat": "conversions/s", "refId": "E"}
       ],
       "title": "Currency-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "ops"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
+      "id": 8,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(transaction_deposits_total[1m])", "legendFormat": "deposits/s", "refId": "A"},
+        {"expr": "rate(transaction_withdrawals_total[1m])", "legendFormat": "withdrawals/s", "refId": "B"},
+        {"expr": "rate(transaction_transfers_total[1m])", "legendFormat": "transfers/s", "refId": "C"},
+        {"expr": "rate(transaction_failures_total[1m])", "legendFormat": "failures/s", "refId": "D"},
+        {"expr": "rate(transaction_scheduled_payments_created_total[1m])", "legendFormat": "scheduled created/s", "refId": "E"},
+        {"expr": "rate(transaction_scheduled_payments_executed_total[1m])", "legendFormat": "scheduled executed/s", "refId": "F"},
+        {"expr": "rate(transaction_scheduled_payments_failed_total[1m])", "legendFormat": "scheduled failed/s", "refId": "G"}
+      ],
+      "title": "Transaction-service domain rates (1m)",
       "type": "timeseries"
     },
     {

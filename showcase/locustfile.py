@@ -1,11 +1,14 @@
 """
 Showcase scenario for the PA165 banking system.
 
-Four user behaviours:
+Five user behaviours:
   - Onboarder:        creates customers (high write rate). Drives `account_customers_created`.
   - DailyUser:        reads customers, opens accounts, performs credit/debit cycles.
   - CurrencyExplorer: looks up exchange rates and converts amounts. Drives
                       `currency_conversions_performed`.
+  - Trader:           deposits, withdraws, and transfers via transaction-service.
+                      Drives `transaction_deposits_total`, `transaction_withdrawals_total`,
+                      `transaction_transfers_total`.
   - Auditor:          polls the audit-service for logs.
 
 The OAuth2 access token is read from the BANKING_TOKEN env var. Obtain a token
@@ -15,8 +18,11 @@ and export it before running:
     export BANKING_TOKEN=eyJ...
     locust -f showcase/locustfile.py --headless -u 30 -r 5 -t 2m
 
-Do NOT pass --host; each user class sets its own host so all three services are
-targeted correctly.
+Do NOT pass `--host` on the CLI: it overrides the per-class `host` attribute
+and would funnel every request to one port (typically :8081, account-service).
+As a defensive fallback, every task here also targets an absolute URL
+(`f"{TRANSACTION_HOST}/api/v1/..."` etc.) so accidental `--host` use does not
+misroute Trader/Auditor traffic.
 
 While the run is in progress, watch the Grafana dashboard at
 http://localhost:3000/d/banking-overview to see the rates climb.
@@ -24,15 +30,16 @@ http://localhost:3000/d/banking-overview to see the rates climb.
 Expected outcome with -u 30 over 2 minutes:
   * /customers POST p95 < 250 ms
   * Several hundred new customers and accounts in the seed DB
-  * Audit log count climbs steadily as account-service forwards events
   * currency_conversions_performed counter climbs in Grafana
+  * transaction-service deposit/withdraw/transfer rates climb during the run
+  * Audit log count climbs steadily as account-service and transaction-service
+    forward events
   * No 5xx responses; 401/403 indicate a missing/insufficient token
 """
 
 import os
 import random
 import string
-import uuid
 from typing import Any
 
 from locust import HttpUser, between, events, task
@@ -40,7 +47,10 @@ from locust import HttpUser, between, events, task
 ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
 AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
 CURRENCY_HOST = os.environ.get("CURRENCY_HOST", "http://localhost:8083")
+TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 TOKEN = os.environ.get("BANKING_TOKEN", "")
+
+SEEDED_ACTIVE_ACCOUNT_IDS = [1, 2, 3]
 
 CZECH_FIRST_NAMES = ["Adam", "Eva", "Martin", "Petra", "Tomas", "Lucia", "Jan", "Hana", "Pavel", "Klara"]
 CZECH_LAST_NAMES = ["Novak", "Svoboda", "Horak", "Kovac", "Dvorak", "Polak", "Mares", "Vesely", "Bartos", "Cerny"]
@@ -203,6 +213,56 @@ class CurrencyExplorer(HttpUser):
             "/api/v1/exchange-rates",
             headers=auth_headers(),
             name="GET /exchange-rates",
+        )
+
+
+class Trader(HttpUser):
+    """Drives transaction-service: deposits, withdrawals, transfers."""
+    weight = 2
+    wait_time = between(1, 2)
+    host = TRANSACTION_HOST
+
+    @task(4)
+    def deposit(self):
+        account_id = random.choice(SEEDED_ACTIVE_ACCOUNT_IDS)
+        self.client.post(
+            f"{TRANSACTION_HOST}/api/v1/transactions/deposit",
+            json={"account_id": account_id, "amount": round(random.uniform(50, 1000), 2)},
+            headers=auth_headers(),
+            name="POST /transactions/deposit",
+        )
+
+    @task(2)
+    def withdraw(self):
+        account_id = random.choice(SEEDED_ACTIVE_ACCOUNT_IDS)
+        self.client.post(
+            f"{TRANSACTION_HOST}/api/v1/transactions/withdraw",
+            json={"account_id": account_id, "amount": round(random.uniform(5, 100), 2)},
+            headers=auth_headers(),
+            name="POST /transactions/withdraw",
+        )
+
+    @task(3)
+    def transfer(self):
+        source_id, dest_id = random.sample(SEEDED_ACTIVE_ACCOUNT_IDS, 2)
+        self.client.post(
+            f"{TRANSACTION_HOST}/api/v1/transactions/transfer",
+            json={
+                "source_account_id": source_id,
+                "destination_account_id": dest_id,
+                "amount": round(random.uniform(10, 200), 2),
+            },
+            headers=auth_headers(),
+            name="POST /transactions/transfer",
+        )
+
+    @task(2)
+    def list_transactions_for_account(self):
+        account_id = random.choice(SEEDED_ACTIVE_ACCOUNT_IDS)
+        self.client.get(
+            f"{TRANSACTION_HOST}/api/v1/transactions/account/{account_id}",
+            headers=auth_headers(),
+            name="GET /transactions/account/{id}",
         )
 
 
