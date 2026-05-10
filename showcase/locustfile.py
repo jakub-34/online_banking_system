@@ -42,6 +42,7 @@ import random
 import string
 from typing import Any
 
+import requests as _requests
 from locust import HttpUser, between, events, task
 
 ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
@@ -75,11 +76,32 @@ def random_customer_payload() -> dict[str, Any]:
     }
 
 
+def _seed_services() -> None:
+    """Call /admin/seed on every service so the baseline data is always present."""
+    headers = auth_headers()
+    services = {
+        "account-service":     f"{ACCOUNT_HOST}/api/v1/admin/seed",
+        "transaction-service": f"{TRANSACTION_HOST}/api/v1/admin/seed",
+        "currency-service":    f"{CURRENCY_HOST}/api/v1/admin/seed",
+        "audit-service":       f"{AUDIT_HOST}/api/v1/admin/seed",
+    }
+    for name, url in services.items():
+        try:
+            resp = _requests.post(url, headers=headers, timeout=15)
+            if resp.status_code in (200, 204):
+                print(f"[seed] {name} OK")
+            else:
+                print(f"[seed] {name} WARNING: HTTP {resp.status_code}")
+        except Exception as exc:
+            print(f"[seed] {name} ERROR: {exc}")
+
+
 @events.test_start.add_listener
 def on_test_start(environment, **kwargs):
     if not TOKEN:
         environment.runner.quit()
         raise RuntimeError("BANKING_TOKEN must be set; aborting locust run.")
+    _seed_services()
 
 
 class Onboarder(HttpUser):
