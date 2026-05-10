@@ -4,6 +4,8 @@ import cz.muni.fi.pa165.banking.currency.data.model.Currency;
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.data.repository.ExchangeRateRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +28,9 @@ public class AdminDataService {
     private final CurrencyRepository currencyRepository;
     private final ExchangeRateRepository exchangeRateRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public AdminDataService(CurrencyRepository currencyRepository,
                             ExchangeRateRepository exchangeRateRepository) {
         this.currencyRepository = currencyRepository;
@@ -36,6 +41,8 @@ public class AdminDataService {
     public void clear() {
         exchangeRateRepository.deleteAllInBatch();
         currencyRepository.deleteAllInBatch();
+        entityManager.createNativeQuery("ALTER TABLE exchange_rates ALTER COLUMN id RESTART WITH 1").executeUpdate();
+        entityManager.createNativeQuery("ALTER TABLE currencies ALTER COLUMN id RESTART WITH 1").executeUpdate();
     }
 
     @Transactional

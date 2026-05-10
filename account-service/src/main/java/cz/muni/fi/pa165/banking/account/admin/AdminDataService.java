@@ -5,6 +5,8 @@ import cz.muni.fi.pa165.banking.account.data.model.BankAccount;
 import cz.muni.fi.pa165.banking.account.data.model.Customer;
 import cz.muni.fi.pa165.banking.account.data.repository.BankAccountRepository;
 import cz.muni.fi.pa165.banking.account.data.repository.CustomerRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +30,9 @@ public class AdminDataService {
     private final CustomerRepository customerRepository;
     private final BankAccountRepository bankAccountRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public AdminDataService(CustomerRepository customerRepository,
                             BankAccountRepository bankAccountRepository) {
         this.customerRepository = customerRepository;
@@ -38,6 +43,8 @@ public class AdminDataService {
     public void clear() {
         bankAccountRepository.deleteAllInBatch();
         customerRepository.deleteAllInBatch();
+        entityManager.createNativeQuery("ALTER TABLE bank_accounts ALTER COLUMN id RESTART WITH 1").executeUpdate();
+        entityManager.createNativeQuery("ALTER TABLE customers ALTER COLUMN id RESTART WITH 1").executeUpdate();
     }
 
     @Transactional

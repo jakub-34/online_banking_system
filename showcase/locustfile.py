@@ -48,7 +48,6 @@ ACCOUNT_HOST = os.environ.get("ACCOUNT_HOST", "http://localhost:8081")
 TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 AUDIT_HOST = os.environ.get("AUDIT_HOST", "http://localhost:8084")
 CURRENCY_HOST = os.environ.get("CURRENCY_HOST", "http://localhost:8083")
-TRANSACTION_HOST = os.environ.get("TRANSACTION_HOST", "http://localhost:8082")
 TOKEN = os.environ.get("BANKING_TOKEN", "")
 
 SEEDED_ACTIVE_ACCOUNT_IDS = [1, 2, 3]

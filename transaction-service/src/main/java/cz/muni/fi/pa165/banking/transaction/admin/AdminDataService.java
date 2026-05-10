@@ -8,6 +8,8 @@ import cz.muni.fi.pa165.banking.transaction.data.model.ScheduledPayment;
 import cz.muni.fi.pa165.banking.transaction.data.model.Transaction;
 import cz.muni.fi.pa165.banking.transaction.data.repository.ScheduledPaymentRepository;
 import cz.muni.fi.pa165.banking.transaction.data.repository.TransactionRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,9 @@ public class AdminDataService {
     private final TransactionRepository transactionRepository;
     private final ScheduledPaymentRepository scheduledPaymentRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public AdminDataService(TransactionRepository transactionRepository,
                             ScheduledPaymentRepository scheduledPaymentRepository) {
         this.transactionRepository = transactionRepository;
@@ -41,6 +46,8 @@ public class AdminDataService {
     public void clear() {
         transactionRepository.deleteAllInBatch();
         scheduledPaymentRepository.deleteAllInBatch();
+        entityManager.createNativeQuery("ALTER TABLE transactions ALTER COLUMN id RESTART WITH 1").executeUpdate();
+        entityManager.createNativeQuery("ALTER TABLE scheduled_payments ALTER COLUMN id RESTART WITH 1").executeUpdate();
     }
 
     @Transactional

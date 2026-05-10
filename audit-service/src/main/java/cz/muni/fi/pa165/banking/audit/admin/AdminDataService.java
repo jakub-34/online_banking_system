@@ -7,6 +7,8 @@ import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AlertRepository;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +21,9 @@ public class AdminDataService {
     private final AuditLogRepository auditLogRepository;
     private final AlertRepository alertRepository;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     public AdminDataService(AuditLogRepository auditLogRepository, AlertRepository alertRepository) {
         this.auditLogRepository = auditLogRepository;
         this.alertRepository = alertRepository;
@@ -28,6 +33,8 @@ public class AdminDataService {
     public void clear() {
         alertRepository.deleteAllInBatch();
         auditLogRepository.deleteAllInBatch();
+        entityManager.createNativeQuery("ALTER TABLE audit_logs ALTER COLUMN id RESTART WITH 1").executeUpdate();
+        entityManager.createNativeQuery("ALTER TABLE alerts ALTER COLUMN id RESTART WITH 1").executeUpdate();
     }
 
     @Transactional
