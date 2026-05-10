@@ -122,10 +122,10 @@ Actuator endpoints are available under `/api/v1/actuator`.
 
 Domain metrics:
 
-- `audit_logs_total`
+- `audit_logs_created_total`
 - `audit_messages_processed_total`
 - `audit_messages_failed_total`
-- `audit_alerts_total`
+- `audit_alerts_created_total`
 - `audit_logs_current`
 - `audit_alerts_current`
 - `audit_alerts_open_current`

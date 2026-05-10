@@ -50,7 +50,7 @@ rate climb on account-service, transaction-service, and audit-service; the
 `account_customers_current` / `account_accounts_current` gauges grow, and the
 transaction counters (`transaction_deposits_total`,
 `transaction_withdrawals_total`, `transaction_transfers_total`) climb.
-`audit_logs_current`, `audit_messages_processed_total`, and `audit_logs_total`
+`audit_logs_current`, `audit_messages_processed_total`, and `audit_logs_created_total`
 rise as audit events are forwarded and persisted.
 
 

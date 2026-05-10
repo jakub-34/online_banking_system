@@ -187,10 +187,10 @@
       "id": 6,
       "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
       "targets": [
-        {"expr": "rate(audit_logs_total[1m])", "legendFormat": "logs created/s", "refId": "A"},
+        {"expr": "rate(audit_logs_created_total[1m])", "legendFormat": "logs created/s", "refId": "A"},
         {"expr": "rate(audit_messages_processed_total[1m])", "legendFormat": "messages processed/s", "refId": "B"},
         {"expr": "rate(audit_messages_failed_total[1m])", "legendFormat": "messages failed/s", "refId": "C"},
-        {"expr": "rate(audit_alerts_total[1m])", "legendFormat": "alerts created/s", "refId": "D"}
+        {"expr": "rate(audit_alerts_created_total[1m])", "legendFormat": "alerts created/s", "refId": "D"}
       ],
       "title": "Audit-service domain rates (1m)",
       "type": "timeseries"

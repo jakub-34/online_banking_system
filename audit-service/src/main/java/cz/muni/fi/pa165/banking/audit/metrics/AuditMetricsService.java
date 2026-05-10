@@ -20,7 +20,7 @@ public class AuditMetricsService {
             AuditLogRepository auditLogRepository,
             AlertRepository alertRepository
     ) {
-        this.auditLogsCreatedCounter = Counter.builder("audit_logs")
+        this.auditLogsCreatedCounter = Counter.builder("audit_logs_created")
                 .description("Total number of audit logs created by audit-service")
                 .register(meterRegistry);
         this.auditMessagesProcessedCounter = Counter.builder("audit_messages_processed")
@@ -29,14 +29,14 @@ public class AuditMetricsService {
         this.auditMessagesFailedCounter = Counter.builder("audit_messages_failed")
                 .description("Total number of audit JMS messages that failed processing")
                 .register(meterRegistry);
-        this.alertsCreatedCounter = Counter.builder("audit_alerts")
+        this.alertsCreatedCounter = Counter.builder("audit_alerts_created")
                 .description("Total number of alerts created by audit-service")
                 .register(meterRegistry);
 
         meterRegistry.gauge("audit_logs_current", auditLogRepository, AuditLogRepository::count);
         meterRegistry.gauge("audit_alerts_current", alertRepository, AlertRepository::count);
         meterRegistry.gauge("audit_alerts_open_current", alertRepository,
-                repository -> repository.findByStatus(AlertStatus.OPEN).size());
+                repository -> repository.countByStatus(AlertStatus.OPEN));
     }
 
     public void auditLogCreated() {

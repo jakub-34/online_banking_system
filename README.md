@@ -149,7 +149,7 @@ Records all significant actions across the system for compliance and monitoring.
 **M3 additions**:
 - OAuth2 Resource Server (JWT) - `test_read` for GETs, `test_write` for mutations and admin endpoints
 - Liquibase schema + realistic audit logs and alerts seeded with transaction details for report aggregation
-- Domain Prometheus metrics (`audit_logs_total`, `audit_messages_processed_total`, `audit_messages_failed_total`, `audit_alerts_total`, gauges for live audit log and alert counts)
+- Domain Prometheus metrics (`audit_logs_created_total`, `audit_messages_processed_total`, `audit_messages_failed_total`, `audit_alerts_created_total`, gauges for live audit log and alert counts)
 - Runtime admin endpoints `POST /admin/seed`, `DELETE /admin/data` for showcase resets
 - Paginated `GET /audit-logs` with default page size 50 and max page size 200 for stable load-test behaviour
 - 94 tests (85 unit + 9 integration), including a 401/403/200 OAuth2 scope matrix and REST -> JPA flow against H2
