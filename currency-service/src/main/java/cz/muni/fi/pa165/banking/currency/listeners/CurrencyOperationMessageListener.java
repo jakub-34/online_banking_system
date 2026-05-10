@@ -9,6 +9,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jms.annotation.JmsListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -27,6 +28,7 @@ public class CurrencyOperationMessageListener {
         this.objectMapper = objectMapper;
     }
 
+    @Transactional
     @JmsListener(destination = "${currency.queue.operations}")
     public String onMessage(String messageJson) {
         log.info("Received currency operation message: {}", messageJson);
@@ -72,8 +74,8 @@ public class CurrencyOperationMessageListener {
 
         CurrencyOperationResponse response = new CurrencyOperationResponse();
         response.setOperation(OPERATION_GET_EXCHANGE_RATE);
-        response.setFromCurrencyCode(request.getFromCurrencyCode());
-        response.setToCurrencyCode(request.getToCurrencyCode());
+        response.setFromCurrencyCode(exchangeRate.getFromCurrencyCode());
+        response.setToCurrencyCode(exchangeRate.getToCurrencyCode());
         response.setRate(exchangeRate.getRate());
         return response;
     }
