@@ -4,7 +4,7 @@ stages:
   - test
 
 variables:
-  MAVEN_CLI_OPTS: "-B -ntp"
+  MAVEN_CLI_OPTS: "-B -ntp -s .mvn/settings.xml"
   MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
 
 cache:
@@ -24,6 +24,11 @@ maven-verify:
   tags:
     - shared-fi
   timeout: 30m
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - script_failure
   script:
     - mvn $MAVEN_CLI_OPTS clean verify
   artifacts:
