@@ -100,7 +100,8 @@
         {"expr": "audit_logs_current", "legendFormat": "audit logs", "refId": "E"},
         {"expr": "audit_alerts_current", "legendFormat": "alerts", "refId": "F"},
         {"expr": "currency_currencies_current", "legendFormat": "currencies", "refId": "G"},
-        {"expr": "currency_rates_current", "legendFormat": "exchange rates", "refId": "H"}
+        {"expr": "currency_rates_current", "legendFormat": "exchange rates", "refId": "H"},
+        {"expr": "audit_alerts_open_current", "legendFormat": "open alerts", "refId": "I"}
       ],
       "title": "Domain entity counts",
       "type": "timeseries"
@@ -186,6 +187,27 @@
       "id": 6,
       "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
       "targets": [
+        {"expr": "rate(audit_logs_created_total[1m])", "legendFormat": "logs created/s", "refId": "A"},
+        {"expr": "rate(audit_messages_processed_total[1m])", "legendFormat": "messages processed/s", "refId": "B"},
+        {"expr": "rate(audit_messages_failed_total[1m])", "legendFormat": "messages failed/s", "refId": "C"},
+        {"expr": "rate(audit_alerts_created_total[1m])", "legendFormat": "alerts created/s", "refId": "D"}
+      ],
+      "title": "Audit-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "bytes"
+        }
+      },
+      "gridPos": {"h": 9, "w": 24, "x": 0, "y": 42},
+      "id": 8,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
         {"expr": "jvm_memory_used_bytes{area=\"heap\"}", "legendFormat": "{{service}} heap used", "refId": "A"}
       ],
       "title": "JVM heap usage per service",
@@ -202,6 +224,6 @@
   "timezone": "browser",
   "title": "Banking — Overview",
   "uid": "banking-overview",
-  "version": 2,
+  "version": 3,
   "weekStart": ""
 }

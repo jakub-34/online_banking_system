@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -30,6 +31,12 @@ class AuditReportServiceTest {
     @BeforeEach
     void setUp() {
         auditReportService = new AuditReportService(auditLogRepository, new ObjectMapper());
+    }
+
+    private void mockReportLogs(List<AuditLog> logs) {
+        when(auditLogRepository.findReportLogs(
+                any(LocalDateTime.class), any(), any(), any(), any(), any()))
+                .thenReturn(logs);
     }
 
     private AuditLog accountLog(Long entityId, String action, LocalDateTime timestamp) {
@@ -53,7 +60,7 @@ class AuditReportServiceTest {
 
     @Test
     void generateReport_shouldReturnEmptyReportWhenNoLogs() {
-        when(auditLogRepository.findAll()).thenReturn(Collections.emptyList());
+        mockReportLogs(Collections.emptyList());
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 
@@ -71,7 +78,7 @@ class AuditReportServiceTest {
                 accountLog(2L, "CREATE", now),
                 accountLog(3L, "UPDATE", now)
         );
-        when(auditLogRepository.findAll()).thenReturn(logs);
+        mockReportLogs(logs);
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 
@@ -86,7 +93,7 @@ class AuditReportServiceTest {
                 accountLog(2L, "CREATE", LocalDateTime.of(2026, 1, 1, 9, 30)),
                 accountLog(3L, "UPDATE", LocalDateTime.of(2026, 1, 1, 14, 0))
         );
-        when(auditLogRepository.findAll()).thenReturn(logs);
+        mockReportLogs(logs);
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 
@@ -102,7 +109,7 @@ class AuditReportServiceTest {
                 accountLog(1L, "UPDATE", now),
                 accountLog(2L, "CREATE", now)
         );
-        when(auditLogRepository.findAll()).thenReturn(logs);
+        mockReportLogs(logs);
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 
@@ -118,7 +125,7 @@ class AuditReportServiceTest {
                 transactionLog(2L, "TRANSFER", now, "{\"amount\":\"50.50\",\"currency\":\"CZK\",\"sourceAccountId\":3,\"destinationAccountId\":4}"),
                 transactionLog(3L, "TRANSFER", now, "{\"amount\":\"200.00\",\"currency\":\"EUR\",\"sourceAccountId\":1,\"destinationAccountId\":5}")
         );
-        when(auditLogRepository.findAll()).thenReturn(logs);
+        mockReportLogs(logs);
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 
@@ -130,9 +137,8 @@ class AuditReportServiceTest {
     void generateReport_shouldFilterByDays() {
         LocalDateTime now = LocalDateTime.now();
         AuditLog recentLog = accountLog(1L, "CREATE", now.minusDays(1));
-        AuditLog oldLog = accountLog(2L, "UPDATE", now.minusDays(10));
 
-        when(auditLogRepository.findAll()).thenReturn(List.of(recentLog, oldLog));
+        mockReportLogs(List.of(recentLog));
 
         AuditReportDto report = auditReportService.generateReport(7, null);
 
@@ -147,7 +153,7 @@ class AuditReportServiceTest {
                 accountLog(1L, "CREATE", now.minusYears(5)),
                 accountLog(2L, "UPDATE", now.minusDays(1))
         );
-        when(auditLogRepository.findAll()).thenReturn(logs);
+        mockReportLogs(logs);
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 
@@ -158,11 +164,7 @@ class AuditReportServiceTest {
     @Test
     void generateReport_withAccountId_shouldFilterDirectAccountLogs() {
         LocalDateTime now = LocalDateTime.now();
-        List<AuditLog> logs = List.of(
-                accountLog(1L, "CREATE", now),
-                accountLog(2L, "UPDATE", now) // different account
-        );
-        when(auditLogRepository.findAll()).thenReturn(logs);
+        mockReportLogs(List.of(accountLog(1L, "CREATE", now)));
 
         AuditReportDto report = auditReportService.generateReport(null, 1L);
 
@@ -176,7 +178,7 @@ class AuditReportServiceTest {
         AuditLog txLog = transactionLog(1L, "TRANSFER", now,
                 "{\"amount\":\"500.00\",\"currency\":\"CZK\",\"sourceAccountId\":10,\"destinationAccountId\":20}");
 
-        when(auditLogRepository.findAll()).thenReturn(List.of(txLog));
+        mockReportLogs(List.of(txLog));
 
         AuditReportDto report = auditReportService.generateReport(null, 10L);
 
@@ -189,7 +191,7 @@ class AuditReportServiceTest {
         AuditLog txLog = transactionLog(1L, "TRANSFER", now,
                 "{\"amount\":\"300.00\",\"currency\":\"EUR\",\"sourceAccountId\":10,\"destinationAccountId\":20}");
 
-        when(auditLogRepository.findAll()).thenReturn(List.of(txLog));
+        mockReportLogs(List.of(txLog));
 
         AuditReportDto report = auditReportService.generateReport(null, 20L);
 
@@ -198,11 +200,7 @@ class AuditReportServiceTest {
 
     @Test
     void generateReport_withAccountId_shouldExcludeUnrelatedTransactions() {
-        LocalDateTime now = LocalDateTime.now();
-        AuditLog txLog = transactionLog(1L, "TRANSFER", now,
-                "{\"amount\":\"999.00\",\"currency\":\"USD\",\"sourceAccountId\":5,\"destinationAccountId\":6}");
-
-        when(auditLogRepository.findAll()).thenReturn(List.of(txLog));
+        mockReportLogs(Collections.emptyList());
 
         AuditReportDto report = auditReportService.generateReport(null, 99L);
 
@@ -214,7 +212,7 @@ class AuditReportServiceTest {
         LocalDateTime now = LocalDateTime.now();
         AuditLog invalidLog = transactionLog(1L, "TRANSFER", now, "not-valid-json");
 
-        when(auditLogRepository.findAll()).thenReturn(List.of(invalidLog));
+        mockReportLogs(List.of(invalidLog));
 
         // Should not throw — invalid JSON is silently skipped
         AuditReportDto report = auditReportService.generateReport(null, null);
@@ -228,7 +226,7 @@ class AuditReportServiceTest {
         AuditLog missingAmount = transactionLog(1L, "TRANSFER", now, "{\"currency\":\"CZK\"}");
         AuditLog missingCurrency = transactionLog(2L, "TRANSFER", now, "{\"amount\":\"100.00\"}");
 
-        when(auditLogRepository.findAll()).thenReturn(List.of(missingAmount, missingCurrency));
+        mockReportLogs(List.of(missingAmount, missingCurrency));
 
         AuditReportDto report = auditReportService.generateReport(null, null);
 

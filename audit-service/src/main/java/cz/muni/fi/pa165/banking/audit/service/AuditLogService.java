@@ -4,9 +4,13 @@ import cz.muni.fi.pa165.banking.audit.data.enums.EntityType;
 import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.data.repository.AuditLogRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.audit.metrics.AuditMetricsService;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -17,10 +21,12 @@ public class AuditLogService {
 
 	private final AuditLogRepository auditLogRepository;
 	private final AlertEngineService alertEngineService;
+    private final AuditMetricsService auditMetricsService;
 
-    public AuditLogService(AuditLogRepository auditLogRepository, AlertEngineService alertEngineService) {
+    public AuditLogService(AuditLogRepository auditLogRepository, AlertEngineService alertEngineService, AuditMetricsService auditMetricsService) {
         this.auditLogRepository = auditLogRepository;
         this.alertEngineService = alertEngineService;
+        this.auditMetricsService = auditMetricsService;
     }
 
     public AuditLog saveLog(AuditLog auditLog) {
@@ -31,11 +37,13 @@ public class AuditLogService {
             log.error("AlertEngine encountered an error. The log will still be saved. Error: {}", e.getMessage(), e);
         }
 
-        return auditLogRepository.save(auditLog);
+        AuditLog savedLog = auditLogRepository.save(auditLog);
+        auditMetricsService.auditLogCreated();
+        return savedLog;
     }
 
-    public List<AuditLog> findAllLogs() {
-        return auditLogRepository.findAll();
+    public Page<AuditLog> findAllLogs(Pageable pageable) {
+        return auditLogRepository.findAll(pageable);
     }
 
     public AuditLog findLogById(Long id) {

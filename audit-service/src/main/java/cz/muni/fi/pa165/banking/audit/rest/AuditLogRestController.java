@@ -10,6 +10,8 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -32,9 +34,9 @@ public class AuditLogRestController {
     }
 
     @GetMapping
-    @Operation(summary = "Get all audit logs", description = "Retrieves a basic list of all recorded audit logs in the system.")
-    public ResponseEntity<List<AuditLogBasicViewDto>> getAllLogs() {
-        return ResponseEntity.ok(auditLogFacade.getAllLogs());
+    @Operation(summary = "Get audit logs", description = "Retrieves a paginated list of recorded audit logs.")
+    public ResponseEntity<Page<AuditLogBasicViewDto>> getAllLogs(Pageable pageable) {
+        return ResponseEntity.ok(auditLogFacade.getAllLogs(pageable));
     }
 
     @GetMapping("/{id}")

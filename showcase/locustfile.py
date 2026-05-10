@@ -276,7 +276,7 @@ class Auditor(HttpUser):
     @task
     def poll_audit_logs(self):
         self.client.get(
-            f"{AUDIT_HOST}/api/v1/audit-logs",
+            f"{AUDIT_HOST}/api/v1/audit-logs?page=0&size=50",
             headers=auth_headers(),
-            name="GET /audit-logs",
+            name="GET /audit-logs?page",
         )

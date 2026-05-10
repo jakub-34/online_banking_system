@@ -146,6 +146,16 @@ Records all significant actions across the system for compliance and monitoring.
 - Alerts can be listed by status and resolved by employees via a dedicated endpoint
 - Activity reports aggregate log data by action type, account, and hour — producing total counts, transaction volumes by currency, peak usage hours, and most active accounts over a configurable time window
 
+**M3 additions**:
+- OAuth2 Resource Server (JWT) - `test_read` for GETs, `test_write` for mutations and admin endpoints
+- Liquibase schema + realistic audit logs and alerts seeded with transaction details for report aggregation
+- Domain Prometheus metrics (`audit_logs_created_total`, `audit_messages_processed_total`, `audit_messages_failed_total`, `audit_alerts_created_total`, gauges for live audit log and alert counts)
+- Runtime admin endpoints `POST /admin/seed`, `DELETE /admin/data` for showcase resets
+- Paginated `GET /audit-logs` with default page size 50 and max page size 200 for stable load-test behaviour
+- 94 tests (85 unit + 9 integration), including a 401/403/200 OAuth2 scope matrix and REST -> JPA flow against H2
+
+See [`audit-service/README.md`](audit-service/README.md) for full details.
+
 ## Inter-Service Communication
 
 | From | To | Method | Purpose |
@@ -186,18 +196,15 @@ docker compose up --build
 | `http://localhost:8082/api/v1`   | transaction-service |
 | `http://localhost:8083/api/v1`   | currency-service |
 | `http://localhost:8084/api/v1`   | audit-service |
-| `http://localhost:9090/targets`  | Prometheus — scrape targets (account-service and transaction-service UP) |
+| `http://localhost:9090/targets`  | Prometheus - scrape targets (account-service, transaction-service, and audit-service UP) |
 | `http://localhost:3000/d/banking-overview` | Grafana — preloaded "Banking — Overview" dashboard (anonymous viewer enabled) |
 
-> **Current state of the team's M3 work:** account-service and
-> transaction-service have the full M3 stack — OAuth2 + Liquibase +
-> Actuator/Prometheus + custom domain metrics. currency-service and
-> audit-service have not yet merged their M3 changes, so their actuator
-> endpoints don't exist yet and they appear **DOWN** on the Prometheus
-> targets page; their Grafana panels show "No data". This is expected
-> and will resolve as teammates merge their M3 PRs. The cross-cutting
-> infra (docker-compose, monitoring/, showcase/, .gitlab-ci.yml) is in
-> place for them to plug into.
+> **Current state of the team's M3 work:** account-service,
+> transaction-service, and audit-service have the full M3 stack - OAuth2,
+> Liquibase, Actuator/Prometheus, and custom domain metrics. currency-service
+> may still appear **DOWN** on the Prometheus targets page until its M3 PR
+> lands. The cross-cutting infra (`docker-compose.yml`, `monitoring/`,
+> `showcase/`, `.gitlab-ci.yml`) is in place for every service to plug into.
 
 account-service and transaction-service endpoints are protected by OAuth2
 Resource Server (JWT) against the MUNI identity provider at
@@ -220,12 +227,13 @@ module on port 8080):
 5. In the seminar `confidential-client` terminal log, find the line
    `MainController : access token value: eyJ…` and copy the JWT.
 6. Pass it as `Authorization: Bearer <token>` on requests to any
-   account-service or transaction-service endpoint. The token is valid for
+   account-service, transaction-service, or audit-service endpoint. The token is valid for
    ~1 hour.
 
-See [`account-service/README.md`](account-service/README.md) and
-[`transaction-service/README.md`](transaction-service/README.md) for each
-service's full scope matrix and `curl` examples.
+See [`account-service/README.md`](account-service/README.md),
+[`transaction-service/README.md`](transaction-service/README.md), and
+[`audit-service/README.md`](audit-service/README.md) for each service's full
+scope matrix and `curl` examples.
 
 ## Showcase scenario
 

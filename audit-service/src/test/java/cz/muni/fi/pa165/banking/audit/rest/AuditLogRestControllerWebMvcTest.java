@@ -11,6 +11,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +27,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @WebMvcTest(controllers = {AuditLogRestController.class})
 class AuditLogRestControllerWebMvcTest {
@@ -106,26 +110,26 @@ class AuditLogRestControllerWebMvcTest {
     }
 
     @Test
-    void getAllLogs_shouldReturn200WithList() throws Exception {
-        AuditLogBasicViewDto dto1 = TestDataFactory.auditLogBasicViewDto();
-        AuditLogBasicViewDto dto2 = new AuditLogBasicViewDto();
-        dto2.setId(2L);
-        dto2.setEntityType("TRANSACTION");
+    void getAllLogs_shouldReturn200WithPage() throws Exception {
+    AuditLogBasicViewDto dto1 = TestDataFactory.auditLogBasicViewDto();
+    AuditLogBasicViewDto dto2 = new AuditLogBasicViewDto();
+    dto2.setId(2L);
+    dto2.setEntityType("TRANSACTION");
 
-        when(auditLogFacade.getAllLogs()).thenReturn(List.of(dto1, dto2));
+    when(auditLogFacade.getAllLogs(any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(dto1, dto2), PageRequest.of(0, 50), 2));
 
-        String responseJson = mockMvc.perform(get("/audit-logs")
-                        .accept(MediaType.APPLICATION_JSON_VALUE))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString(StandardCharsets.UTF_8);
-
-        AuditLogBasicViewDto[] result = JSON_MAPPER.readValue(responseJson, AuditLogBasicViewDto[].class);
-        assertThat(result).hasSize(2);
-        assertThat(result[0].getEntityType()).isEqualTo("ACCOUNT");
-        assertThat(result[1].getEntityType()).isEqualTo("TRANSACTION");
+    mockMvc.perform(get("/audit-logs")
+                    .param("page", "0")
+                    .param("size", "50")
+                    .accept(MediaType.APPLICATION_JSON_VALUE))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content.length()").value(2))
+            .andExpect(jsonPath("$.content[0].entity_type").value("ACCOUNT"))
+            .andExpect(jsonPath("$.content[1].entity_type").value("TRANSACTION"))
+            .andExpect(jsonPath("$.total_elements").value(2));
     }
+
 
     @Test
     void getLogById_shouldReturn200WithDetailedDto() throws Exception {

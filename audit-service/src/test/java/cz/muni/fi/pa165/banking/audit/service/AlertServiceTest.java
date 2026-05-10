@@ -5,6 +5,7 @@ import cz.muni.fi.pa165.banking.audit.data.enums.AlertStatus;
 import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.repository.AlertRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.audit.metrics.AuditMetricsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -26,6 +27,9 @@ class AlertServiceTest {
 
     @Mock
     private AlertRepository alertRepository;
+
+    @Mock
+    private AuditMetricsService auditMetricsService;
 
     @InjectMocks
     private AlertService alertService;

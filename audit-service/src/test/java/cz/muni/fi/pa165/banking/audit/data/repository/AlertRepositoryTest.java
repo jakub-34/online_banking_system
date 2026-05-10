@@ -38,6 +38,29 @@ public class AlertRepositoryTest {
     }
 
     @Test
+    public void countByStatus_returnsNumberOfMatchingAlerts() {
+        Alert openAlert = new Alert();
+        openAlert.setRuleType("MULTIPLE_FAILURES");
+        openAlert.setSeverity(AlertSeverity.MEDIUM);
+        openAlert.setAccountId(101L);
+        openAlert.setStatus(AlertStatus.OPEN);
+        entityManager.persist(openAlert);
+
+        Alert resolvedAlert = new Alert();
+        resolvedAlert.setRuleType("LARGE_TRANSFER");
+        resolvedAlert.setSeverity(AlertSeverity.HIGH);
+        resolvedAlert.setAccountId(202L);
+        resolvedAlert.setStatus(AlertStatus.RESOLVED);
+        entityManager.persist(resolvedAlert);
+
+        entityManager.flush();
+
+        long openCount = alertRepository.countByStatus(AlertStatus.OPEN);
+
+        assertThat(openCount).isEqualTo(1);
+    }
+
+    @Test
     public void testFindBySeverityOrderByCreatedAtDesc() {
         Alert olderAlert = new Alert();
         olderAlert.setRuleType("LARGE_TRANSFER");

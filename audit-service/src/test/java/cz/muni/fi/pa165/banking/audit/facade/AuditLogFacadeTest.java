@@ -14,12 +14,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -74,38 +79,42 @@ class AuditLogFacadeTest {
     }
 
     @Test
-    void getAllLogs_shouldReturnMappedBasicDtoList() {
+    void getAllLogs_shouldReturnMappedBasicDtoPage() {
+        Pageable pageable = PageRequest.of(0, 50);
+
         AuditLog log1 = TestDataFactory.auditLogEntity();
         AuditLog log2 = new AuditLog();
         log2.setId(2L);
-        List<AuditLog> logs = List.of(log1, log2);
+        Page<AuditLog> logs = new PageImpl<>(List.of(log1, log2), pageable, 2);
 
         AuditLogBasicViewDto dto1 = TestDataFactory.auditLogBasicViewDto();
         AuditLogBasicViewDto dto2 = new AuditLogBasicViewDto();
         dto2.setId(2L);
-        List<AuditLogBasicViewDto> dtos = List.of(dto1, dto2);
 
-        when(auditLogService.findAllLogs()).thenReturn(logs);
-        when(auditLogMapper.mapToBasicDtoList(logs)).thenReturn(dtos);
+        when(auditLogService.findAllLogs(pageable)).thenReturn(logs);
+        when(auditLogMapper.mapToBasicDto(log1)).thenReturn(dto1);
+        when(auditLogMapper.mapToBasicDto(log2)).thenReturn(dto2);
 
-        List<AuditLogBasicViewDto> result = auditLogFacade.getAllLogs();
+        Page<AuditLogBasicViewDto> result = auditLogFacade.getAllLogs(pageable);
 
-        assertThat(result).hasSize(2);
-        assertThat(result).containsExactly(dto1, dto2);
-        verify(auditLogService).findAllLogs();
-        verify(auditLogMapper).mapToBasicDtoList(logs);
+        assertThat(result.getContent()).containsExactly(dto1, dto2);
+        assertThat(result.getTotalElements()).isEqualTo(2);
+        verify(auditLogService).findAllLogs(pageable);
     }
 
     @Test
-    void getAllLogs_shouldReturnEmptyListWhenNoLogs() {
-        when(auditLogService.findAllLogs()).thenReturn(Collections.emptyList());
-        when(auditLogMapper.mapToBasicDtoList(Collections.emptyList())).thenReturn(Collections.emptyList());
+    void getAllLogs_shouldReturnEmptyPageWhenNoLogs() {
+        Pageable pageable = PageRequest.of(0, 50);
+        Page<AuditLog> logs = new PageImpl<>(Collections.emptyList(), pageable, 0);
 
-        List<AuditLogBasicViewDto> result = auditLogFacade.getAllLogs();
+        when(auditLogService.findAllLogs(pageable)).thenReturn(logs);
+
+        Page<AuditLogBasicViewDto> result = auditLogFacade.getAllLogs(pageable);
 
         assertThat(result).isEmpty();
-        verify(auditLogService).findAllLogs();
+        verify(auditLogService).findAllLogs(pageable);
     }
+
 
     @Test
     void getLogById_shouldReturnDetailedDto() {

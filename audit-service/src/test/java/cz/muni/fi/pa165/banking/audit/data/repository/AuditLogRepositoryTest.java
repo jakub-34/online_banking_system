@@ -92,6 +92,41 @@ public class AuditLogRepositoryTest {
         assertThat(results.get(0).getEntityId()).isEqualTo(6L);
     }
 
+    @Test
+    public void findReportLogs_filtersTransactionLogsByAccountInDetails() {
+        LocalDateTime now = LocalDateTime.now();
+
+        AuditLog matching = new AuditLog();
+        matching.setEntityType(EntityType.TRANSACTION);
+        matching.setEntityId(3002L);
+        matching.setAction("TRANSFER");
+        matching.setPerformedBy("transaction-service");
+        matching.setTimestamp(now);
+        matching.setDetails("{\"amount\":1250.00,\"currency\":\"CZK\",\"sourceAccountId\":1001,\"destinationAccountId\":2001}");
+        entityManager.persist(matching);
+
+        AuditLog unrelated = new AuditLog();
+        unrelated.setEntityType(EntityType.TRANSACTION);
+        unrelated.setEntityId(3003L);
+        unrelated.setAction("TRANSFER");
+        unrelated.setPerformedBy("transaction-service");
+        unrelated.setTimestamp(now);
+        unrelated.setDetails("{\"amount\":300.00,\"currency\":\"EUR\",\"sourceAccountId\":2002,\"destinationAccountId\":2003}");
+        entityManager.persist(unrelated);
+
+        entityManager.flush();
+
+        List<AuditLog> results = auditLogRepository.findReportLogs(
+                now.minusDays(1),
+                1001L,
+                "%\"sourceAccountId\":1001,%",
+                "%\"sourceAccountId\":1001}%",
+                "%\"destinationAccountId\":1001,%",
+                "%\"destinationAccountId\":1001}%");
+
+        assertThat(results).containsExactly(matching);
+    }
+
 	@Test
     public void save_validLog_persistsAndGeneratesId() {
         AuditLog log = new AuditLog();
