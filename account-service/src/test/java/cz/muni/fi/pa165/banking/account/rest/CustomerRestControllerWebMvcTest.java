@@ -8,6 +8,7 @@ import cz.muni.fi.pa165.banking.account.util.TestDataFactory;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -26,6 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = {CustomerRestController.class})
+@AutoConfigureMockMvc(addFilters = false)
 class CustomerRestControllerWebMvcTest {
 
     private static final JsonMapper JSON_MAPPER = JsonMapper.builder()

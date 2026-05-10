@@ -4,6 +4,8 @@ import cz.muni.fi.pa165.banking.audit.data.enums.AlertStatus;
 import cz.muni.fi.pa165.banking.audit.data.model.Alert;
 import cz.muni.fi.pa165.banking.audit.data.repository.AlertRepository;
 import cz.muni.fi.pa165.banking.audit.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.audit.metrics.AuditMetricsService;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -12,13 +14,17 @@ import java.util.List;
 public class AlertService {
 	
 	private final AlertRepository alertRepository;
+    private final AuditMetricsService auditMetricsService;
 
-	public AlertService(AlertRepository alertRepository) {
+	public AlertService(AlertRepository alertRepository, AuditMetricsService auditMetricsService) {
         this.alertRepository = alertRepository;
+        this.auditMetricsService = auditMetricsService;
     }
 
     public Alert createAlert(Alert alert) {
-        return alertRepository.save(alert);
+        Alert savedAlert = alertRepository.save(alert);
+        auditMetricsService.alertCreated();
+        return savedAlert;
     }
 
     public List<Alert> findAllAlerts() {

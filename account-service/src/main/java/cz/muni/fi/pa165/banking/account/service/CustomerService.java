@@ -3,6 +3,8 @@ package cz.muni.fi.pa165.banking.account.service;
 import cz.muni.fi.pa165.banking.account.data.model.Customer;
 import cz.muni.fi.pa165.banking.account.data.repository.CustomerRepository;
 import cz.muni.fi.pa165.banking.account.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.account.metrics.AccountMetricsService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,9 +14,12 @@ import java.util.List;
 public class CustomerService {
 
     private final CustomerRepository customerRepository;
+    private final AccountMetricsService metrics;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    @Autowired
+    public CustomerService(CustomerRepository customerRepository, AccountMetricsService metrics) {
         this.customerRepository = customerRepository;
+        this.metrics = metrics;
     }
 
     @Transactional(readOnly = true)
@@ -37,12 +42,16 @@ public class CustomerService {
     @Transactional
     public Customer createCustomer(Customer customer) {
         if (customer.getEmail() == null) {
+            metrics.operationFailed();
             throw new IllegalArgumentException("Customer email must not be null");
         }
         if (customerRepository.findByEmail(customer.getEmail()).isPresent()) {
+            metrics.operationFailed();
             throw new IllegalArgumentException("Customer with email " + customer.getEmail() + " already exists");
         }
-        return customerRepository.save(customer);
+        Customer saved = customerRepository.save(customer);
+        metrics.customerCreated();
+        return saved;
     }
 
     @Transactional
@@ -50,10 +59,12 @@ public class CustomerService {
         Customer existing = findById(id);
 
         if (updatedCustomer.getEmail() == null) {
+            metrics.operationFailed();
             throw new IllegalArgumentException("Customer email must not be null");
         }
         if (!updatedCustomer.getEmail().equals(existing.getEmail())) {
             if (customerRepository.findByEmail(updatedCustomer.getEmail()).isPresent()) {
+                metrics.operationFailed();
                 throw new IllegalArgumentException(
                         "Customer with email " + updatedCustomer.getEmail() + " already exists");
             }
@@ -74,5 +85,6 @@ public class CustomerService {
     public void deleteCustomer(Long id) {
         findById(id);
         customerRepository.deleteById(id);
+        metrics.customerDeleted();
     }
 }

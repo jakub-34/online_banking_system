@@ -11,8 +11,8 @@ services:
 
   account-service:
     build:
-      context: ./account-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: account-service/Dockerfile
     container_name: account-service
     ports:
       - "8081:8081"
@@ -25,8 +25,8 @@ services:
 
   currency-service:
     build:
-      context: ./currency-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: currency-service/Dockerfile
     container_name: currency-service
     ports:
       - "8083:8083"
@@ -39,8 +39,8 @@ services:
 
   audit-service:
     build:
-      context: ./audit-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: audit-service/Dockerfile
     container_name: audit-service
     ports:
       - "8084:8084"
@@ -53,8 +53,8 @@ services:
 
   transaction-service:
     build:
-      context: ./transaction-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: transaction-service/Dockerfile
     container_name: transaction-service
     ports:
       - "8082:8082"
@@ -70,3 +70,30 @@ services:
       - account-service
       - currency-service
       - audit-service
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - account-service
+      - transaction-service
+      - currency-service
+      - audit-service
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus

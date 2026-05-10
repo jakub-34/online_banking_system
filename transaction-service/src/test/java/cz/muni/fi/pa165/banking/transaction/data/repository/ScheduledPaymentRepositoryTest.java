@@ -82,5 +82,31 @@ class ScheduledPaymentRepositoryTest {
         scheduledPayment.setFailureCount(0);
         return scheduledPayment;
     }
+
+    @Test
+    void save_assignsGeneratedId() {
+        ScheduledPayment payment = scheduledPaymentRepository.save(
+                scheduledPayment(1L, 2L, LocalDate.now().plusDays(1), ScheduledPaymentStatus.ACTIVE));
+
+        org.assertj.core.api.Assertions.assertThat(payment.getId()).isNotNull();
+    }
+
+    @Test
+    void findById_existing_returnsPresent() {
+        ScheduledPayment saved = scheduledPaymentRepository.save(
+                scheduledPayment(1L, 2L, LocalDate.now().plusDays(2), ScheduledPaymentStatus.ACTIVE));
+
+        org.assertj.core.api.Assertions.assertThat(scheduledPaymentRepository.findById(saved.getId())).isPresent();
+    }
+
+    @Test
+    void deleteAllInBatch_emptiesTable() {
+        scheduledPaymentRepository.save(scheduledPayment(1L, 2L, LocalDate.now().plusDays(1), ScheduledPaymentStatus.ACTIVE));
+        scheduledPaymentRepository.save(scheduledPayment(3L, 4L, LocalDate.now().plusDays(3), ScheduledPaymentStatus.PAUSED));
+
+        scheduledPaymentRepository.deleteAllInBatch();
+
+        org.assertj.core.api.Assertions.assertThat(scheduledPaymentRepository.count()).isZero();
+    }
 }
 

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <changeSet id="001-create-transactions" author="transaction-service">
+        <createTable tableName="transactions">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="type" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="amount" type="DECIMAL(19,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="currency" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="source_account_id" type="BIGINT"/>
+            <column name="destination_account_id" type="BIGINT"/>
+            <column name="status" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="timestamp" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="exchange_rate" type="DECIMAL(19,8)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="converted_amount" type="DECIMAL(19,4)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="transactions" indexName="idx_transactions_source">
+            <column name="source_account_id"/>
+        </createIndex>
+        <createIndex tableName="transactions" indexName="idx_transactions_destination">
+            <column name="destination_account_id"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="001-create-scheduled-payments" author="transaction-service">
+        <createTable tableName="scheduled_payments">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="source_account_id" type="BIGINT"/>
+            <column name="destination_account_id" type="BIGINT"/>
+            <column name="amount" type="DECIMAL(19,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="recurrence" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="next_execution_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="status" type="VARCHAR(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_executed_at" type="TIMESTAMP"/>
+            <column name="failure_count" type="INT" defaultValueNumeric="0">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createIndex tableName="scheduled_payments" indexName="idx_scheduled_payments_source">
+            <column name="source_account_id"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

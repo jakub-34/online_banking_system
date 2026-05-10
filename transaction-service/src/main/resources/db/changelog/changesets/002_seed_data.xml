@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <!--
+      Realistic seed data tagged with context="seed" so tests can opt out
+      via spring.liquibase.contexts (e.g. "schema").
+
+      Source/destination account ids align with the bank_accounts seeded by
+      account-service (1..10): see account-service/.../002_seed_data.xml.
+
+      Transaction ids are assigned by IDENTITY (no explicit id column), so
+      the auto-increment counter advances naturally and runtime inserts
+      cannot collide with seeded rows.
+    -->
+
+    <changeSet id="002-seed-transactions" author="transaction-service" context="seed">
+        <insert tableName="transactions">
+            <column name="type" value="DEPOSIT"/>
+            <column name="amount" valueNumeric="2500.00"/>
+            <column name="currency" value="CZK"/>
+            <column name="destination_account_id" valueNumeric="1"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2025-09-15T08:30:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="2500.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="DEPOSIT"/>
+            <column name="amount" valueNumeric="500.00"/>
+            <column name="currency" value="EUR"/>
+            <column name="destination_account_id" valueNumeric="2"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2025-10-02T14:12:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="500.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="WITHDRAWAL"/>
+            <column name="amount" valueNumeric="800.00"/>
+            <column name="currency" value="CZK"/>
+            <column name="source_account_id" valueNumeric="1"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2025-10-20T11:45:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="800.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="TRANSFER"/>
+            <column name="amount" valueNumeric="1200.00"/>
+            <column name="currency" value="CZK"/>
+            <column name="source_account_id" valueNumeric="1"/>
+            <column name="destination_account_id" valueNumeric="3"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2025-11-05T09:00:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="1200.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="TRANSFER"/>
+            <column name="amount" valueNumeric="200.00"/>
+            <column name="currency" value="EUR"/>
+            <column name="source_account_id" valueNumeric="4"/>
+            <column name="destination_account_id" valueNumeric="5"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2025-12-01T16:25:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="200.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="TRANSFER"/>
+            <column name="amount" valueNumeric="1000.00"/>
+            <column name="currency" value="CZK"/>
+            <column name="source_account_id" valueNumeric="7"/>
+            <column name="destination_account_id" valueNumeric="4"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2026-01-12T10:10:00"/>
+            <column name="exchange_rate" valueNumeric="0.04"/>
+            <column name="converted_amount" valueNumeric="40.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="DEPOSIT"/>
+            <column name="amount" valueNumeric="350.00"/>
+            <column name="currency" value="EUR"/>
+            <column name="destination_account_id" valueNumeric="9"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2026-02-08T13:50:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="350.00"/>
+        </insert>
+        <insert tableName="transactions">
+            <column name="type" value="WITHDRAWAL"/>
+            <column name="amount" valueNumeric="150.00"/>
+            <column name="currency" value="USD"/>
+            <column name="source_account_id" valueNumeric="10"/>
+            <column name="status" value="COMPLETED"/>
+            <column name="timestamp" valueDate="2026-03-22T17:05:00"/>
+            <column name="exchange_rate" valueNumeric="1"/>
+            <column name="converted_amount" valueNumeric="150.00"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="002-seed-scheduled-payments" author="transaction-service" context="seed">
+        <insert tableName="scheduled_payments">
+            <column name="source_account_id" valueNumeric="1"/>
+            <column name="destination_account_id" valueNumeric="3"/>
+            <column name="amount" valueNumeric="500.00"/>
+            <column name="recurrence" value="MONTHLY"/>
+            <column name="next_execution_date" valueDate="2026-06-01"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="created_at" valueDate="2025-11-10T09:30:00"/>
+            <column name="failure_count" valueNumeric="0"/>
+        </insert>
+        <insert tableName="scheduled_payments">
+            <column name="source_account_id" valueNumeric="3"/>
+            <column name="destination_account_id" valueNumeric="7"/>
+            <column name="amount" valueNumeric="120.00"/>
+            <column name="recurrence" value="WEEKLY"/>
+            <column name="next_execution_date" valueDate="2026-05-13"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="created_at" valueDate="2026-02-04T10:15:00"/>
+            <column name="failure_count" valueNumeric="0"/>
+        </insert>
+        <insert tableName="scheduled_payments">
+            <column name="source_account_id" valueNumeric="4"/>
+            <column name="destination_account_id" valueNumeric="9"/>
+            <column name="amount" valueNumeric="50.00"/>
+            <column name="recurrence" value="DAILY"/>
+            <column name="next_execution_date" valueDate="2026-05-07"/>
+            <column name="status" value="ACTIVE"/>
+            <column name="created_at" valueDate="2026-04-01T08:00:00"/>
+            <column name="failure_count" valueNumeric="0"/>
+        </insert>
+        <insert tableName="scheduled_payments">
+            <column name="source_account_id" valueNumeric="7"/>
+            <column name="destination_account_id" valueNumeric="1"/>
+            <column name="amount" valueNumeric="2000.00"/>
+            <column name="recurrence" value="MONTHLY"/>
+            <column name="next_execution_date" valueDate="2026-05-25"/>
+            <column name="status" value="PAUSED"/>
+            <column name="created_at" valueDate="2025-08-22T11:00:00"/>
+            <column name="failure_count" valueNumeric="0"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

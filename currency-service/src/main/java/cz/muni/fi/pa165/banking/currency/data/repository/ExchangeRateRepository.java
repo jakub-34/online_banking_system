@@ -10,16 +10,16 @@ import java.util.Optional;
 @Repository
 public interface ExchangeRateRepository extends JpaRepository<ExchangeRate, Long> {
 
-    Optional<ExchangeRate> findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase(
-            String fromCurrencyCode,
-            String toCurrencyCode
+    Optional<ExchangeRate> findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc(
+            String fromCode,
+            String toCode
     );
 
-    List<ExchangeRate> findByFromCurrencyCodeIgnoreCase(String fromCurrencyCode);
+    List<ExchangeRate> findByFromCurrency_CodeIgnoreCase(String fromCode);
 
-    List<ExchangeRate> findByToCurrencyCodeIgnoreCase(String toCurrencyCode);
+    List<ExchangeRate> findByToCurrency_CodeIgnoreCase(String toCode);
 
-    default Optional<ExchangeRate> findByFromAndTo(String fromCurrencyCode, String toCurrencyCode) {
-        return findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase(fromCurrencyCode, toCurrencyCode);
+    default Optional<ExchangeRate> findByFromAndTo(String fromCode, String toCode) {
+        return findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc(fromCode, toCode);
     }
 }

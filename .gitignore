@@ -33,3 +33,7 @@ build/
 .vscode/
 
 .claude
+
+### Showcase (Locust) ###
+showcase/__pycache__/
+venv

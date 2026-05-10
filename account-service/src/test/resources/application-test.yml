@@ -1,0 +1,25 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    contexts: seed
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri:
+
+oauth2:
+  client-id:
+  audience:
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+services:
+  audit:
+    url: http://localhost:0

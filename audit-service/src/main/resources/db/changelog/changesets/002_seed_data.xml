@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <changeSet id="002-seed-audit-logs" author="audit-service" context="seed">
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="CUSTOMER"/>
+            <column name="entity_id" valueNumeric="501"/>
+            <column name="action" value="CUSTOMER_CREATED"/>
+            <column name="performed_by" value="account-service"/>
+            <column name="timestamp" valueDate="2026-05-01T09:10:00"/>
+            <column name="details" value="Customer Eva Novakova registered with preferred currency CZK"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="ACCOUNT"/>
+            <column name="entity_id" valueNumeric="1001"/>
+            <column name="action" value="ACCOUNT_CREATED"/>
+            <column name="performed_by" value="account-service"/>
+            <column name="timestamp" valueDate="2026-05-01T09:12:00"/>
+            <column name="details" value="Current account created for customer 501 in CZK"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="ACCOUNT"/>
+            <column name="entity_id" valueNumeric="1001"/>
+            <column name="action" value="ACCOUNT_CREDITED"/>
+            <column name="performed_by" value="account-service"/>
+            <column name="timestamp" valueDate="2026-05-02T14:20:00"/>
+            <column name="details" value="Initial salary deposit of 42000.00 CZK"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="TRANSACTION"/>
+            <column name="entity_id" valueNumeric="3001"/>
+            <column name="action" value="DEPOSIT"/>
+            <column name="performed_by" value="transaction-service"/>
+            <column name="timestamp" valueDate="2026-05-02T14:21:00"/>
+            <column name="details" value="{&quot;amount&quot;:42000.00,&quot;currency&quot;:&quot;CZK&quot;,&quot;sourceAccountId&quot;:0,&quot;destinationAccountId&quot;:1001}"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="CURRENCY"/>
+            <column name="entity_id" valueNumeric="203"/>
+            <column name="action" value="EXCHANGE_RATE_CREATED"/>
+            <column name="performed_by" value="currency-service"/>
+            <column name="timestamp" valueDate="2026-05-03T08:30:00"/>
+            <column name="details" value="Exchange rate CZK to EUR saved with rate 0.040"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="TRANSACTION"/>
+            <column name="entity_id" valueNumeric="3002"/>
+            <column name="action" value="TRANSFER"/>
+            <column name="performed_by" value="transaction-service"/>
+            <column name="timestamp" valueDate="2026-05-04T11:05:00"/>
+            <column name="details" value="{&quot;amount&quot;:1250.00,&quot;currency&quot;:&quot;CZK&quot;,&quot;sourceAccountId&quot;:1001,&quot;destinationAccountId&quot;:2001}"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="TRANSACTION"/>
+            <column name="entity_id" valueNumeric="3003"/>
+            <column name="action" value="TRANSFER"/>
+            <column name="performed_by" value="transaction-service"/>
+            <column name="timestamp" valueDate="2026-05-05T02:15:00"/>
+            <column name="details" value="{&quot;amount&quot;:300.00,&quot;currency&quot;:&quot;EUR&quot;,&quot;sourceAccountId&quot;:2001,&quot;destinationAccountId&quot;:1001}"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="ACCOUNT"/>
+            <column name="entity_id" valueNumeric="1001"/>
+            <column name="action" value="ACCOUNT_DEBITED"/>
+            <column name="performed_by" value="account-service"/>
+            <column name="timestamp" valueDate="2026-05-06T18:15:05"/>
+            <column name="details" value="ATM withdrawal of 1000.00 CZK"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="ACCOUNT"/>
+            <column name="entity_id" valueNumeric="1001"/>
+            <column name="action" value="ACCOUNT_DEBITED"/>
+            <column name="performed_by" value="account-service"/>
+            <column name="timestamp" valueDate="2026-05-06T18:15:20"/>
+            <column name="details" value="Card payment at grocery store for 845.50 CZK"/>
+        </insert>
+
+        <insert tableName="audit_logs">
+            <column name="entity_type" value="ACCOUNT"/>
+            <column name="entity_id" valueNumeric="1001"/>
+            <column name="action" value="ACCOUNT_DEBITED"/>
+            <column name="performed_by" value="account-service"/>
+            <column name="timestamp" valueDate="2026-05-06T18:15:35"/>
+            <column name="details" value="Online payment for utilities for 2190.00 CZK"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="002-seed-alerts" author="audit-service" context="seed">
+        <insert tableName="alerts">
+            <column name="account_id" valueNumeric="1001"/>
+            <column name="rule_type" value="HIGH_VELOCITY_ACTIVITY"/>
+            <column name="severity" value="HIGH"/>
+            <column name="status" value="OPEN"/>
+            <column name="created_at" valueDate="2026-05-06T18:15:36"/>
+            <column name="description" value="Three debit operations were detected on account 1001 within one minute."/>
+        </insert>
+
+        <insert tableName="alerts">
+            <column name="account_id" valueNumeric="2001"/>
+            <column name="rule_type" value="NIGHT_TIME_ACTIVITY"/>
+            <column name="severity" value="LOW"/>
+            <column name="status" value="RESOLVED"/>
+            <column name="created_at" valueDate="2026-05-05T02:16:00"/>
+            <column name="description" value="Transaction activity was detected during night hours for account 2001."/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

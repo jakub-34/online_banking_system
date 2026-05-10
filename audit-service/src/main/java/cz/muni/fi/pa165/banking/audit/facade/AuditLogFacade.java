@@ -7,6 +7,8 @@ import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.mappers.AuditLogMapper;
 import cz.muni.fi.pa165.banking.audit.service.AuditLogService;
 import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 
@@ -27,9 +29,9 @@ public class AuditLogFacade {
         return auditLogMapper.mapToDetailedDto(savedLog);
     }
 
-    public List<AuditLogBasicViewDto> getAllLogs() {
-        List<AuditLog> logs = auditLogService.findAllLogs();
-        return auditLogMapper.mapToBasicDtoList(logs);
+    public Page<AuditLogBasicViewDto> getAllLogs(Pageable pageable) {
+        return auditLogService.findAllLogs(pageable)
+                .map(auditLogMapper::mapToBasicDto);
     }
 
     public AuditLogDetailedViewDto getLogById(Long id) {

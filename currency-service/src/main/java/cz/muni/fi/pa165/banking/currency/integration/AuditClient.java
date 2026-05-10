@@ -1,12 +1,10 @@
 package cz.muni.fi.pa165.banking.currency.integration;
 
+import cz.muni.fi.pa165.banking.currency.integration.dto.AuditLogMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
-
-import java.util.HashMap;
-import java.util.Map;
 
 @Component
 public class AuditClient {
@@ -25,16 +23,8 @@ public class AuditClient {
 
     public void logAction(String entityType, Long entityId, String action,
                           String performedBy, String details) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("entity_type", entityType);
-        body.put("entity_id", entityId);
-        body.put("action", action);
-        body.put("performed_by", performedBy);
-        if (details != null) {
-            body.put("details", details);
-        }
-
-        String json = objectMapper.writeValueAsString(body);
+        AuditLogMessage message = new AuditLogMessage(entityType, entityId, action, performedBy, details);
+        String json = objectMapper.writeValueAsString(message);
         jmsTemplate.convertAndSend(queueName, json);
     }
 }

@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.27.xsd">
+
+    <!--
+      Realistic Czech/Slovak seed data. Tagged with context="seed" so that
+      tests can opt out by configuring spring.liquibase.contexts (e.g. "schema"
+      to skip seeding).
+
+      Ids are assigned by the IDENTITY column (no explicit id values), so the
+      auto-increment counter advances naturally. Account rows look up their
+      owner via the customers.email unique index — no hardcoded FK numbers.
+    -->
+
+    <changeSet id="002-seed-customers" author="account-service" context="seed">
+        <insert tableName="customers">
+            <column name="first_name" value="Adam"/>
+            <column name="last_name" value="Novak"/>
+            <column name="email" value="adam.novak@example.cz"/>
+            <column name="date_of_birth" valueDate="1986-03-12"/>
+            <column name="phone" value="+420 605 112 233"/>
+            <column name="address" value="Kounicova 12, 602 00 Brno"/>
+            <column name="preferred_currency" value="CZK"/>
+        </insert>
+        <insert tableName="customers">
+            <column name="first_name" value="Eva"/>
+            <column name="last_name" value="Svobodova"/>
+            <column name="email" value="eva.svobodova@example.cz"/>
+            <column name="date_of_birth" valueDate="1992-07-04"/>
+            <column name="phone" value="+420 731 998 010"/>
+            <column name="address" value="Veveri 95, 602 00 Brno"/>
+            <column name="preferred_currency" value="CZK"/>
+        </insert>
+        <insert tableName="customers">
+            <column name="first_name" value="Martin"/>
+            <column name="last_name" value="Horak"/>
+            <column name="email" value="martin.horak@example.cz"/>
+            <column name="date_of_birth" valueDate="1979-11-23"/>
+            <column name="phone" value="+420 776 442 118"/>
+            <column name="address" value="Lidicka 30, 602 00 Brno"/>
+            <column name="preferred_currency" value="EUR"/>
+        </insert>
+        <insert tableName="customers">
+            <column name="first_name" value="Petra"/>
+            <column name="last_name" value="Kovacova"/>
+            <column name="email" value="petra.kovacova@example.sk"/>
+            <column name="date_of_birth" valueDate="1995-02-18"/>
+            <column name="phone" value="+421 905 220 044"/>
+            <column name="address" value="Hlavna 14, 811 01 Bratislava"/>
+            <column name="preferred_currency" value="EUR"/>
+        </insert>
+        <insert tableName="customers">
+            <column name="first_name" value="Tomas"/>
+            <column name="last_name" value="Dvorak"/>
+            <column name="email" value="tomas.dvorak@example.cz"/>
+            <column name="date_of_birth" valueDate="1988-09-30"/>
+            <column name="phone" value="+420 608 555 110"/>
+            <column name="address" value="Namesti Svobody 8, 602 00 Brno"/>
+            <column name="preferred_currency" value="CZK"/>
+        </insert>
+        <insert tableName="customers">
+            <column name="first_name" value="Lucia"/>
+            <column name="last_name" value="Polakova"/>
+            <column name="email" value="lucia.polakova@example.sk"/>
+            <column name="date_of_birth" valueDate="2000-05-10"/>
+            <column name="phone" value="+421 944 778 101"/>
+            <column name="address" value="Stefanikova 22, 040 01 Kosice"/>
+            <column name="preferred_currency" value="EUR"/>
+        </insert>
+    </changeSet>
+
+    <changeSet id="002-seed-accounts" author="account-service" context="seed">
+        <sql>
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('CZ-1001-2645-7711', 'CZK', 42500.50, 'ACTIVE',  TIMESTAMP '2024-09-12 10:15:00',
+                    (SELECT id FROM customers WHERE email = 'adam.novak@example.cz'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('CZ-1001-3388-9920', 'EUR',  1280.00, 'ACTIVE',  TIMESTAMP '2025-01-04 08:42:00',
+                    (SELECT id FROM customers WHERE email = 'adam.novak@example.cz'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('CZ-1002-7711-3344', 'CZK',  8765.20, 'ACTIVE',  TIMESTAMP '2024-11-20 14:01:00',
+                    (SELECT id FROM customers WHERE email = 'eva.svobodova@example.cz'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('CZ-1003-5566-2211', 'EUR', 14990.00, 'ACTIVE',  TIMESTAMP '2025-02-15 09:30:00',
+                    (SELECT id FROM customers WHERE email = 'martin.horak@example.cz'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('SK-2001-9988-1144', 'EUR',  3210.75, 'ACTIVE',  TIMESTAMP '2025-03-22 16:11:00',
+                    (SELECT id FROM customers WHERE email = 'petra.kovacova@example.sk'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('SK-2001-4471-2098', 'EUR',     0.00, 'FROZEN',  TIMESTAMP '2025-04-05 11:00:00',
+                    (SELECT id FROM customers WHERE email = 'petra.kovacova@example.sk'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('CZ-1004-3322-7766', 'CZK', 55020.00, 'ACTIVE',  TIMESTAMP '2024-12-01 13:45:00',
+                    (SELECT id FROM customers WHERE email = 'tomas.dvorak@example.cz'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('CZ-1004-2211-8855', 'CZK',     0.00, 'CLOSED',  TIMESTAMP '2024-05-10 09:00:00',
+                    (SELECT id FROM customers WHERE email = 'tomas.dvorak@example.cz'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('SK-2002-7711-3344', 'EUR',   780.40, 'ACTIVE',  TIMESTAMP '2025-05-19 17:25:00',
+                    (SELECT id FROM customers WHERE email = 'lucia.polakova@example.sk'));
+            INSERT INTO bank_accounts (account_number, currency_code, balance, status, created_at, customer_id)
+            VALUES ('SK-2002-9911-3322', 'USD',  2150.00, 'ACTIVE',  TIMESTAMP '2025-06-02 10:55:00',
+                    (SELECT id FROM customers WHERE email = 'lucia.polakova@example.sk'));
+        </sql>
+    </changeSet>
+
+</databaseChangeLog>

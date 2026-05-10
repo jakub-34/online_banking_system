@@ -1,9 +1,12 @@
 package cz.muni.fi.pa165.banking.currency.service;
 
+import cz.muni.fi.pa165.banking.currency.api.ExchangeRateCreateDto;
+import cz.muni.fi.pa165.banking.currency.data.model.Currency;
 import cz.muni.fi.pa165.banking.currency.data.model.ExchangeRate;
 import cz.muni.fi.pa165.banking.currency.data.repository.CurrencyRepository;
 import cz.muni.fi.pa165.banking.currency.data.repository.ExchangeRateRepository;
 import cz.muni.fi.pa165.banking.currency.exceptions.ResourceNotFoundException;
+import cz.muni.fi.pa165.banking.currency.metrics.CurrencyMetricsService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,10 +21,16 @@ public class ExchangeRateService {
 
     private final ExchangeRateRepository exchangeRateRepository;
     private final CurrencyRepository currencyRepository;
+    private final CurrencyMetricsService metrics;
 
-    public ExchangeRateService(ExchangeRateRepository exchangeRateRepository, CurrencyRepository currencyRepository) {
+    public ExchangeRateService(
+            ExchangeRateRepository exchangeRateRepository,
+            CurrencyRepository currencyRepository,
+            CurrencyMetricsService metrics
+    ) {
         this.exchangeRateRepository = exchangeRateRepository;
         this.currencyRepository = currencyRepository;
+        this.metrics = metrics;
     }
 
     @Transactional(readOnly = true)
@@ -36,7 +45,7 @@ public class ExchangeRateService {
         String normalizedTo = normalizeCode(toCurrencyCode);
 
         return exchangeRateRepository
-                .findByFromCurrencyCodeIgnoreCaseAndToCurrencyCodeIgnoreCase(normalizedFrom, normalizedTo)
+                .findTopByFromCurrency_CodeIgnoreCaseAndToCurrency_CodeIgnoreCaseOrderByFetchedAtDesc(normalizedFrom, normalizedTo)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Exchange rate not found for: " + fromCurrencyCode + " -> " + toCurrencyCode));
     }
@@ -47,18 +56,22 @@ public class ExchangeRateService {
     }
 
     @Transactional
-    public ExchangeRate save(ExchangeRate exchangeRate) {
-        String normalizedFrom = normalizeCode(exchangeRate.getFromCurrencyCode());
-        String normalizedTo = normalizeCode(exchangeRate.getToCurrencyCode());
+    public ExchangeRate save(ExchangeRateCreateDto dto) {
+        String normalizedFrom = normalizeCode(dto.getFromCurrencyCode());
+        String normalizedTo = normalizeCode(dto.getToCurrencyCode());
 
-        validateCurrencyExists(normalizedFrom);
-        validateCurrencyExists(normalizedTo);
+        Currency fromCurrency = findCurrencyByCode(normalizedFrom);
+        Currency toCurrency = findCurrencyByCode(normalizedTo);
 
-        exchangeRate.setFromCurrencyCode(normalizedFrom);
-        exchangeRate.setToCurrencyCode(normalizedTo);
+        ExchangeRate exchangeRate = new ExchangeRate();
+        exchangeRate.setFromCurrency(fromCurrency);
+        exchangeRate.setToCurrency(toCurrency);
+        exchangeRate.setRate(dto.getRate());
         exchangeRate.setFetchedAt(LocalDateTime.now());
 
-        return exchangeRateRepository.save(exchangeRate);
+        ExchangeRate saved = exchangeRateRepository.save(exchangeRate);
+        metrics.rateCreated();
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -67,10 +80,12 @@ public class ExchangeRateService {
         String normalizedTo = normalizeCode(toCurrencyCode);
 
         if (normalizedFrom.equals(normalizedTo)) {
+            findCurrencyByCode(normalizedFrom);
             return amount;
         }
 
         ExchangeRate rate = findByFromAndTo(normalizedFrom, normalizedTo);
+        metrics.conversionPerformed();
         return amount.multiply(rate.getRate()).setScale(2, RoundingMode.HALF_UP);
     }
 
@@ -78,12 +93,12 @@ public class ExchangeRateService {
     public void deleteById(Long id) {
         findById(id);
         exchangeRateRepository.deleteById(id);
+        metrics.rateDeleted();
     }
 
-    private void validateCurrencyExists(String currencyCode) {
-        if (currencyRepository.findByCodeIgnoreCase(currencyCode).isEmpty()) {
-            throw new IllegalArgumentException("Currency does not exist with code: " + currencyCode);
-        }
+    private Currency findCurrencyByCode(String currencyCode) {
+        return currencyRepository.findByCodeIgnoreCase(currencyCode)
+                .orElseThrow(() -> new IllegalArgumentException("Currency does not exist with code: " + currencyCode));
     }
 
     private String normalizeCode(String code) {

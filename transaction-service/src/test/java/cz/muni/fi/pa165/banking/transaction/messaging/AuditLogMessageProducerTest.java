@@ -42,6 +42,42 @@ class AuditLogMessageProducerTest {
 
         verify(jmsTemplate).convertAndSend("audit.logs.queue", "{\"action\":\"DEPOSIT\"}");
     }
+
+    @Test
+    void sendAuditLog_serializationFails_swallowsExceptionAndDoesNotSend() throws Exception {
+        AuditLogDto dto = new AuditLogDto();
+        when(objectMapper.writeValueAsString(dto)).thenThrow(new RuntimeException("boom"));
+
+        producer.sendAuditLog(dto);
+
+        verify(jmsTemplate, org.mockito.Mockito.never()).convertAndSend(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void sendAuditLog_jmsThrows_swallowsException() throws Exception {
+        AuditLogDto dto = new AuditLogDto();
+        dto.setAction("WITHDRAW");
+        when(objectMapper.writeValueAsString(dto)).thenReturn("{\"action\":\"WITHDRAW\"}");
+        doThrow(new RuntimeException("broker unreachable"))
+                .when(jmsTemplate).convertAndSend(any(String.class), any(String.class));
+
+        // Audit failures must never break the calling business operation.
+        producer.sendAuditLog(dto);
+
+        verify(jmsTemplate).convertAndSend("audit.logs.queue", "{\"action\":\"WITHDRAW\"}");
+    }
+
+    @Test
+    void sendAuditLog_usesConfiguredQueueName() throws Exception {
+        AuditLogMessageProducer alt = new AuditLogMessageProducer(jmsTemplate, objectMapper, "alt.audit.queue");
+        AuditLogDto dto = new AuditLogDto();
+        dto.setAction("TRANSFER");
+        when(objectMapper.writeValueAsString(dto)).thenReturn("{\"action\":\"TRANSFER\"}");
+
+        alt.sendAuditLog(dto);
+
+        verify(jmsTemplate).convertAndSend("alt.audit.queue", "{\"action\":\"TRANSFER\"}");
+    }
 }
 
 

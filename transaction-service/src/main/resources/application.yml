@@ -11,11 +11,22 @@ spring:
     driverClassName: org.h2.Driver
     username: sa
     password: password
+    hikari:
+      # Each @Transactional request here holds a JDBC connection across the
+      # JMS roundtrip to account-service (deposit/withdraw/transfer all do
+      # this). Defaults of 10 connections + 30s queue timeout starve under
+      # the showcase Locust load and cascade into 500s for the rest of the
+      # run. Bump the pool size and fail-fast on contention.
+      maximum-pool-size: ${HIKARI_MAX_POOL_SIZE:50}
+      minimum-idle: ${HIKARI_MIN_IDLE:10}
+      connection-timeout: ${HIKARI_CONNECTION_TIMEOUT_MS:5000}
   jpa:
     database-platform: org.hibernate.dialect.H2Dialect
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: validate
+    show-sql: false
+  liquibase:
+    contexts: ${LIQUIBASE_CONTEXTS:seed}
   artemis:
     mode: native
     broker-url: ${SPRING_ARTEMIS_BROKER_URL:tcp://localhost:61616}
@@ -24,6 +35,12 @@ spring:
   jms:
     template:
       session-transacted: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OAUTH2_ISSUER_URI:https://id.muni.cz/oidc/}
+          audiences: ${OAUTH2_AUDIENCE:7e02a0a9-446a-412d-ad2b-90add47b0fdd}
 
 account:
   queue:
@@ -45,3 +62,15 @@ audit:
   queue:
     name: ${AUDIT_QUEUE_NAME:audit.logs.queue}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info,metrics,prometheus}
+  endpoint:
+    health:
+      show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:always}
+  prometheus:
+    metrics:
+      export:
+        enabled: ${MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED:true}

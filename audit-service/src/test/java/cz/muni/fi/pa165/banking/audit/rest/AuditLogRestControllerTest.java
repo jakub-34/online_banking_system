@@ -11,6 +11,10 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -57,7 +61,9 @@ class AuditLogRestControllerTest {
     }
 
     @Test
-    void getAllLogs_shouldReturnOkWithList() {
+    void getAllLogs_shouldReturnOkWithPage() {
+        Pageable pageable = PageRequest.of(0, 50);
+
         AuditLogBasicViewDto dto1 = new AuditLogBasicViewDto();
         dto1.setId(1L);
         dto1.setEntityType("ACCOUNT");
@@ -65,14 +71,17 @@ class AuditLogRestControllerTest {
         dto2.setId(2L);
         dto2.setEntityType("TRANSACTION");
 
-        when(auditLogFacade.getAllLogs()).thenReturn(List.of(dto1, dto2));
+        Page<AuditLogBasicViewDto> page = new PageImpl<>(List.of(dto1, dto2), pageable, 2);
 
-        ResponseEntity<List<AuditLogBasicViewDto>> response = auditLogRestController.getAllLogs();
+        when(auditLogFacade.getAllLogs(pageable)).thenReturn(page);
+
+        ResponseEntity<Page<AuditLogBasicViewDto>> response = auditLogRestController.getAllLogs(pageable);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody()).hasSize(2);
-        assertThat(response.getBody()).containsExactly(dto1, dto2);
-        verify(auditLogFacade).getAllLogs();
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().getContent()).containsExactly(dto1, dto2);
+        assertThat(response.getBody().getTotalElements()).isEqualTo(2);
+        verify(auditLogFacade).getAllLogs(pageable);
     }
 
     @Test

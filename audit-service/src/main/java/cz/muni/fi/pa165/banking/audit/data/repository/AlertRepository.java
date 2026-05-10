@@ -12,6 +12,8 @@ import java.util.List;
 public interface AlertRepository extends JpaRepository<Alert, Long> {
     
     List<Alert> findByStatus(AlertStatus status);
+
+    long countByStatus(AlertStatus status);
     
     List<Alert> findBySeverityOrderByCreatedAtDesc(AlertSeverity severity);
 }

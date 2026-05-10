@@ -1,0 +1,229 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {"options": {"0": {"text": "DOWN", "color": "red"}}, "type": "value"},
+            {"options": {"1": {"text": "UP", "color": "green"}}, "type": "value"}
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {"color": "red", "value": null},
+              {"color": "green", "value": 1}
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {"h": 6, "w": 24, "x": 0, "y": 0},
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "horizontal",
+        "reduceOptions": {"calcs": ["lastNotNull"], "fields": "", "values": false},
+        "textMode": "value_and_name"
+      },
+      "pluginVersion": "10.2.0",
+      "targets": [
+        {"expr": "up", "legendFormat": "{{service}}", "refId": "A"}
+      ],
+      "title": "Service status",
+      "type": "stat"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "short"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 6},
+      "id": 2,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(http_server_requests_seconds_count[1m])", "legendFormat": "{{service}} {{method}} {{uri}}", "refId": "A"}
+      ],
+      "title": "HTTP request rate (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "s"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 6},
+      "id": 3,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le, service, uri) (rate(http_server_requests_seconds_bucket[1m])))", "legendFormat": "p95 {{service}} {{uri}}", "refId": "A"}
+      ],
+      "title": "HTTP latency p95 (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "stepAfter", "lineWidth": 2, "fillOpacity": 0},
+          "unit": "short"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 15},
+      "id": 4,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "account_customers_current", "legendFormat": "customers", "refId": "A"},
+        {"expr": "account_accounts_current", "legendFormat": "accounts", "refId": "B"},
+        {"expr": "transaction_transactions_current", "legendFormat": "transactions", "refId": "C"},
+        {"expr": "transaction_scheduled_payments_current", "legendFormat": "scheduled payments", "refId": "D"},
+        {"expr": "audit_logs_current", "legendFormat": "audit logs", "refId": "E"},
+        {"expr": "audit_alerts_current", "legendFormat": "alerts", "refId": "F"},
+        {"expr": "currency_currencies_current", "legendFormat": "currencies", "refId": "G"},
+        {"expr": "currency_rates_current", "legendFormat": "exchange rates", "refId": "H"},
+        {"expr": "audit_alerts_open_current", "legendFormat": "open alerts", "refId": "I"}
+      ],
+      "title": "Domain entity counts",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "ops"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 15},
+      "id": 5,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(account_customers_created_total[1m])", "legendFormat": "customers created/s", "refId": "A"},
+        {"expr": "rate(account_accounts_opened_total[1m])", "legendFormat": "accounts opened/s", "refId": "B"},
+        {"expr": "rate(account_credit_operations_total[1m])", "legendFormat": "credits/s", "refId": "C"},
+        {"expr": "rate(account_debit_operations_total[1m])", "legendFormat": "debits/s", "refId": "D"},
+        {"expr": "rate(account_operation_failures_total[1m])", "legendFormat": "failures/s", "refId": "E"}
+      ],
+      "title": "Account-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "ops"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 0, "y": 24},
+      "id": 7,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(currency_currencies_created_total[1m])", "legendFormat": "currencies created/s", "refId": "A"},
+        {"expr": "rate(currency_currencies_deleted_total[1m])", "legendFormat": "currencies deleted/s", "refId": "B"},
+        {"expr": "rate(currency_rates_created_total[1m])", "legendFormat": "rates created/s", "refId": "C"},
+        {"expr": "rate(currency_rates_deleted_total[1m])", "legendFormat": "rates deleted/s", "refId": "D"},
+        {"expr": "rate(currency_conversions_performed_total[1m])", "legendFormat": "conversions/s", "refId": "E"}
+      ],
+      "title": "Currency-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "ops"
+        }
+      },
+      "gridPos": {"h": 9, "w": 12, "x": 12, "y": 24},
+      "id": 8,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(transaction_deposits_total[1m])", "legendFormat": "deposits/s", "refId": "A"},
+        {"expr": "rate(transaction_withdrawals_total[1m])", "legendFormat": "withdrawals/s", "refId": "B"},
+        {"expr": "rate(transaction_transfers_total[1m])", "legendFormat": "transfers/s", "refId": "C"},
+        {"expr": "rate(transaction_failures_total[1m])", "legendFormat": "failures/s", "refId": "D"},
+        {"expr": "rate(transaction_scheduled_payments_created_total[1m])", "legendFormat": "scheduled created/s", "refId": "E"},
+        {"expr": "rate(transaction_scheduled_payments_executed_total[1m])", "legendFormat": "scheduled executed/s", "refId": "F"},
+        {"expr": "rate(transaction_scheduled_payments_failed_total[1m])", "legendFormat": "scheduled failed/s", "refId": "G"}
+      ],
+      "title": "Transaction-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "bytes"
+        }
+      },
+      "gridPos": {"h": 9, "w": 24, "x": 0, "y": 33},
+      "id": 6,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "rate(audit_logs_created_total[1m])", "legendFormat": "logs created/s", "refId": "A"},
+        {"expr": "rate(audit_messages_processed_total[1m])", "legendFormat": "messages processed/s", "refId": "B"},
+        {"expr": "rate(audit_messages_failed_total[1m])", "legendFormat": "messages failed/s", "refId": "C"},
+        {"expr": "rate(audit_alerts_created_total[1m])", "legendFormat": "alerts created/s", "refId": "D"}
+      ],
+      "title": "Audit-service domain rates (1m)",
+      "type": "timeseries"
+    },
+    {
+      "datasource": "Prometheus",
+      "fieldConfig": {
+        "defaults": {
+          "color": {"mode": "palette-classic"},
+          "custom": {"lineInterpolation": "smooth", "lineWidth": 2, "fillOpacity": 10},
+          "unit": "bytes"
+        }
+      },
+      "gridPos": {"h": 9, "w": 24, "x": 0, "y": 42},
+      "id": 8,
+      "options": {"legend": {"showLegend": true, "placement": "bottom"}, "tooltip": {"mode": "multi"}},
+      "targets": [
+        {"expr": "jvm_memory_used_bytes{area=\"heap\"}", "legendFormat": "{{service}} heap used", "refId": "A"}
+      ],
+      "title": "JVM heap usage per service",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "10s",
+  "schemaVersion": 38,
+  "style": "dark",
+  "tags": ["pa165", "banking"],
+  "templating": {"list": []},
+  "time": {"from": "now-15m", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Banking — Overview",
+  "uid": "banking-overview",
+  "version": 3,
+  "weekStart": ""
+}

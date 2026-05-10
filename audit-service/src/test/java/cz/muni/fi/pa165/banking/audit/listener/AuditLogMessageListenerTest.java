@@ -5,6 +5,7 @@ import cz.muni.fi.pa165.banking.audit.data.model.AuditLog;
 import cz.muni.fi.pa165.banking.audit.listeners.AuditLogMessageListener;
 import cz.muni.fi.pa165.banking.audit.mappers.AuditLogMapper;
 import cz.muni.fi.pa165.banking.audit.service.AuditLogService;
+import cz.muni.fi.pa165.banking.audit.metrics.AuditMetricsService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +28,9 @@ class AuditLogMessageListenerTest {
     @Mock
     private ObjectMapper objectMapper;
 
+    @Mock
+    private AuditMetricsService auditMetricsService;
+
     @InjectMocks
     private AuditLogMessageListener listener;
 
@@ -45,6 +49,8 @@ class AuditLogMessageListenerTest {
         verify(objectMapper, times(1)).readValue(jsonPayload, AuditLogCreateDto.class);
         verify(auditLogMapper, times(1)).mapToEntity(mockDto);
         verify(auditLogService, times(1)).saveLog(mockEntity);
+        verify(auditMetricsService, times(1)).auditMessageProcessed();
+        verify(auditMetricsService, never()).auditMessageFailed();
     }
 
     @Test
@@ -60,5 +66,7 @@ class AuditLogMessageListenerTest {
 
         verifyNoInteractions(auditLogMapper);
         verifyNoInteractions(auditLogService);
+        verify(auditMetricsService, times(1)).auditMessageFailed();
+        verify(auditMetricsService, never()).auditMessageProcessed();
     }
 }
